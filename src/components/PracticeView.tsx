@@ -23,14 +23,15 @@ import { api, ApiError } from '../api';
 import type { AiGradeResult, ChapterMeta, QuestionGlobalStats, QuestionItem, QuestionUserStats, User } from '../types';
 import { QuestionEditorModal } from './QuestionEditorModal';
 import {
-  AnimatedTabs,
-  BorderTrail,
-  Disclosure,
+  BlurFade,
+  BorderBeam,
   ExamRefsPopover,
-  MotionCard,
-  Spotlight,
-  TextEffect,
-} from './motion-primitives';
+  MagicCard,
+  MagicDisclosure,
+  MagicTabs,
+  ShimmerButton,
+  ShinyButton,
+} from './magicui';
 
 const PREFS_STORAGE_KEY = 'jlu_marx_practice_prefs_v1';
 
@@ -490,9 +491,9 @@ export const PracticeView: React.FC<Props> = ({
   return (
     <div className="space-y-4">
       {/* Mode Switch & Filters */}
-      <MotionCard className="p-4 sm:p-5 space-y-4">
+      <MagicCard className="p-4 sm:p-5 space-y-4" gradientFrom="#fb7185" gradientTo="#f59e0b">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <AnimatedTabs
+          <MagicTabs
             items={[
               { id: 'bank', label: '题库随机抽题', icon: <Shuffle className="w-3.5 h-3.5" /> },
               { id: 'ai', label: 'AI 持久记忆出题', icon: <Sparkles className="w-3.5 h-3.5" /> },
@@ -506,24 +507,22 @@ export const PracticeView: React.FC<Props> = ({
               }
             }}
             itemClassName="px-3.5 py-1.5 text-xs sm:text-sm"
-            layoutPrefix="practice-mode"
+            layoutPrefix="magic-practice-mode"
           />
 
-          <button
-            type="button"
+          <ShimmerButton
             disabled={loading}
             onClick={() => (sourceMode === 'bank' ? void fetchBankQuestion() : void fetchAiBatch())}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-zinc-950 hover:bg-zinc-800 disabled:opacity-60 text-white text-xs sm:text-sm font-medium transition cursor-pointer"
           >
             {loading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RefreshCw className="w-3.5 h-3.5" />}
             {sourceMode === 'bank' ? '换一道随机题' : '让 AI 现场出题'}
-          </button>
+          </ShimmerButton>
         </div>
 
         {/* Filter Controls */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div>
-            <label className="block text-[11px] font-medium text-zinc-500 mb-1">章节范围</label>
+            <label className="block text-[11px] font-medium text-neutral-500 mb-1">章节范围</label>
             <select
               value={chapter}
               onChange={(e) => {
@@ -532,7 +531,7 @@ export const PracticeView: React.FC<Props> = ({
                 setTargetKnowledge(null);
                 if (sourceMode === 'bank') void fetchBankQuestion({ chapter: v, resetSeen: true });
               }}
-              className="w-full rounded-xl mp-input px-3 py-2 text-xs sm:text-sm text-zinc-800"
+              className="w-full rounded-xl magic-input px-3 py-2 text-xs sm:text-sm text-neutral-800"
             >
               <option value="all">全部章节（全书随机）</option>
               {chapters.map((ch) => (
@@ -544,8 +543,8 @@ export const PracticeView: React.FC<Props> = ({
           </div>
 
           <div>
-            <label className="block text-[11px] font-medium text-zinc-500 mb-1">提问方式</label>
-            <AnimatedTabs
+            <label className="block text-[11px] font-medium text-neutral-500 mb-1">提问方式</label>
+            <MagicTabs
               items={[
                 { id: 'all', label: '混合' },
                 { id: 'cloze', label: '填空' },
@@ -558,12 +557,12 @@ export const PracticeView: React.FC<Props> = ({
               }}
               className="w-full"
               itemClassName="flex-1 py-1.5"
-              layoutPrefix="qtype-filter"
+              layoutPrefix="magic-qtype-filter"
             />
           </div>
 
           <div>
-            <label className="block text-[11px] font-medium text-zinc-500 mb-1">
+            <label className="block text-[11px] font-medium text-neutral-500 mb-1">
               {sourceMode === 'bank' ? '抽题策略' : '出题侧重（可选）'}
             </label>
             {sourceMode === 'bank' ? (
@@ -574,7 +573,7 @@ export const PracticeView: React.FC<Props> = ({
                   setPriority(v);
                   void fetchBankQuestion({ priority: v, resetSeen: true });
                 }}
-                className="w-full rounded-xl mp-input px-3 py-2 text-xs sm:text-sm text-zinc-800"
+                className="w-full rounded-xl magic-input px-3 py-2 text-xs sm:text-sm text-neutral-800"
               >
                 <option value="smart">智能优先（错题 / 高权重 / 未做优先）</option>
                 <option value="weighted">按考试权重优先（真题高频先考）</option>
@@ -590,17 +589,17 @@ export const PracticeView: React.FC<Props> = ({
                 value={customFocus}
                 onChange={(e) => setCustomFocus(e.target.value)}
                 placeholder="如：易混概念对比 / 论述题要点"
-                className="w-full rounded-xl mp-input px-3 py-2 text-xs sm:text-sm"
+                className="w-full rounded-xl magic-input px-3 py-2 text-xs sm:text-sm"
               />
             )}
           </div>
         </div>
 
         {sourceMode === 'ai' && (
-          <div className="flex flex-wrap items-center justify-between gap-2 pt-2 text-xs text-zinc-600 border-t border-zinc-100">
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-2 text-xs text-neutral-600 border-t border-neutral-100">
             <div className="flex items-center gap-2 flex-wrap">
-              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-zinc-100 text-zinc-700 border border-zinc-200 font-medium text-[11px]">
-                <Cpu className="w-3.5 h-3.5 text-zinc-500" />
+              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-neutral-100 text-neutral-700 border border-neutral-200 font-medium text-[11px]">
+                <Cpu className="w-3.5 h-3.5 text-neutral-500" />
                 {aiMeta?.mode || '点击「让 AI 现场出题」即可从本地持久知识库或云端缓存实时出题'}
               </span>
               {aiMeta && aiMeta.cachedTokens > 0 && (
@@ -609,7 +608,7 @@ export const PracticeView: React.FC<Props> = ({
                 </span>
               )}
               {targetKnowledge && (
-                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-zinc-900 text-zinc-100 text-[11px]">
+                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-neutral-900 text-neutral-100 text-[11px]">
                   定向考点：{targetKnowledge.title}
                   <button
                     type="button"
@@ -621,29 +620,28 @@ export const PracticeView: React.FC<Props> = ({
                 </span>
               )}
             </div>
-            {aiQueue.length > 0 && <span className="text-zinc-400 font-mono text-[11px]">本批还剩 {aiQueue.length} 道待练</span>}
+            {aiQueue.length > 0 && <span className="text-neutral-400 font-mono text-[11px]">本批还剩 {aiQueue.length} 道待练</span>}
           </div>
         )}
-      </MotionCard>
+      </MagicCard>
 
       {/* Error Banner */}
       {error && (
         <div className="rounded-2xl bg-rose-50 border border-rose-200 p-4 text-xs sm:text-sm text-rose-800 flex items-center justify-between">
           <span>{error}</span>
-          <button
-            type="button"
+          <ShimmerButton
             onClick={() => (sourceMode === 'bank' ? void fetchBankQuestion({ resetSeen: true }) : void fetchAiBatch())}
-            className="px-3 py-1 rounded-lg bg-zinc-950 text-white text-xs cursor-pointer"
+            className="px-3 py-1 text-xs"
           >
             重试
-          </button>
+          </ShimmerButton>
         </div>
       )}
 
       {/* Main Question Card */}
       {loading ? (
-        <div className="mp-surface rounded-2xl p-14 flex flex-col items-center justify-center text-zinc-500">
-          <Loader2 className="w-6 h-6 animate-spin text-zinc-900 mb-3" />
+        <div className="rounded-2xl border border-neutral-200/85 bg-white p-14 flex flex-col items-center justify-center text-neutral-500 shadow-xs">
+          <Loader2 className="w-6 h-6 animate-spin text-rose-600 mb-3" />
           <p className="text-xs font-mono">{sourceMode === 'ai' ? 'AI 正在结合马原知识库为您命制题目...' : '正在抽取题目...'}</p>
         </div>
       ) : question ? (
@@ -654,69 +652,66 @@ export const PracticeView: React.FC<Props> = ({
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -6 }}
             transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
-            className="relative rounded-2xl border border-zinc-200/85 bg-white shadow-[0_1px_3px_rgba(0,0,0,0.03)]"
+            className="relative rounded-2xl border border-neutral-200/90 bg-white shadow-[0_4px_20px_rgba(0,0,0,0.03)]"
           >
             <div className="pointer-events-none absolute inset-0 overflow-hidden rounded-[inherit]">
-              <Spotlight size={260} />
-              {(question.weight ?? 0) >= 3 && (
-                <BorderTrail
-                  className="bg-gradient-to-l from-rose-500/60 via-zinc-900/35 to-transparent"
-                  size={84}
-                  duration={7}
-                />
-              )}
+              <BorderBeam
+                size={100}
+                duration={question.weight && question.weight >= 3 ? 6 : 10}
+                colorFrom="#f59e0b"
+                colorTo="#e11d48"
+              />
             </div>
 
             {/* Card Header */}
-            <div className="relative z-20 px-5 sm:px-7 py-3.5 bg-zinc-50/70 border-b border-zinc-200/70 rounded-t-2xl flex flex-wrap items-center justify-between gap-2">
+            <div className="relative z-20 px-5 sm:px-7 py-3.5 bg-neutral-50/80 border-b border-neutral-200/70 rounded-t-2xl flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap items-center gap-1.5">
                 <span
-                  className={`px-2 py-0.5 rounded-md text-[11px] font-medium ${
+                  className={`px-2.5 py-0.5 rounded-full text-[11px] font-medium ${
                     question.type === 'cloze'
-                      ? 'bg-zinc-950 text-white'
-                      : 'bg-zinc-900/10 text-zinc-900 ring-1 ring-zinc-900/10'
+                      ? 'bg-neutral-950 text-white'
+                      : 'bg-gradient-to-r from-rose-50 to-amber-50 text-rose-800 ring-1 ring-rose-200/80'
                   }`}
                 >
                   {question.type === 'cloze' ? '填空抽测' : '要点默写'}
                 </span>
-                <span className="px-2 py-0.5 rounded-md bg-white border border-zinc-200 text-zinc-700 text-[11px] font-medium">
+                <span className="px-2.5 py-0.5 rounded-full bg-white border border-neutral-200 text-neutral-700 text-[11px] font-medium">
                   {question.chapter}
                 </span>
                 {question.importance >= 3 && (
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-50 border border-amber-200/80 text-amber-800 text-[11px] font-medium">
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-50 border border-amber-200/80 text-amber-800 text-[11px] font-medium">
                     <Flame className="w-3 h-3 text-amber-600" />
                     高频必考
                   </span>
                 )}
                 {(question.weight ?? 0) > 0 && (
-                  <span className="px-2 py-0.5 rounded-md bg-rose-50 border border-rose-200/80 text-rose-700 font-mono text-[11px] font-semibold tabular-nums">
+                  <span className="px-2 py-0.5 rounded-full bg-rose-50 border border-rose-200/80 text-rose-700 font-mono text-[11px] font-semibold tabular-nums">
                     权重 +{question.weight}
                   </span>
                 )}
                 {question.page_ref && (
-                  <span className="text-[11px] font-mono text-zinc-400">{question.page_ref}</span>
+                  <span className="text-[11px] font-mono text-neutral-400">{question.page_ref}</span>
                 )}
                 <ExamRefsPopover refs={question.exam_refs} />
               </div>
 
               <div className="flex items-center gap-1.5">
                 {!question.id && (
-                  <button
-                    type="button"
+                  <ShinyButton
                     disabled={savingAi || Boolean(savedAiId)}
                     onClick={saveAiQuestionToBank}
-                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-zinc-200 bg-white hover:border-zinc-400 text-zinc-800 text-xs font-medium transition cursor-pointer"
+                    className="px-2.5 py-1.5 text-xs"
                   >
                     <PlusCircle className="w-3.5 h-3.5" />
                     {savedAiId ? '已入库' : savingAi ? '保存中...' : '收入公共题库'}
-                  </button>
+                  </ShinyButton>
                 )}
                 {question.id && (
                   <>
                     <button
                       type="button"
                       onClick={() => setEditing(true)}
-                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-zinc-200 bg-white hover:border-zinc-300 text-zinc-600 hover:text-zinc-950 text-xs font-medium transition cursor-pointer"
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full border border-neutral-200 bg-white hover:border-neutral-300 text-neutral-600 hover:text-neutral-950 text-xs font-medium transition cursor-pointer"
                       title="编辑本题内容与答案"
                     >
                       <Pencil className="w-3.5 h-3.5" />
@@ -725,10 +720,10 @@ export const PracticeView: React.FC<Props> = ({
                     <button
                       type="button"
                       onClick={toggleBookmark}
-                      className={`p-1.5 rounded-lg border transition cursor-pointer ${
+                      className={`p-1.5 rounded-full border transition cursor-pointer ${
                         question.userStats?.bookmarked
                           ? 'bg-amber-50 border-amber-300 text-amber-600'
-                          : 'bg-white border-zinc-200 text-zinc-400 hover:text-zinc-900'
+                          : 'bg-white border-neutral-200 text-neutral-400 hover:text-neutral-900'
                       }`}
                       title={question.userStats?.bookmarked ? '取消收藏' : '加入收藏'}
                     >
@@ -742,7 +737,7 @@ export const PracticeView: React.FC<Props> = ({
             {/* Card Body */}
             <div className="relative z-10 p-5 sm:p-7 space-y-5">
               {question.topic && (
-                <div className="text-xs font-medium text-zinc-500 tracking-wide">
+                <div className="text-xs font-medium text-neutral-500 tracking-wide">
                   考点：{question.section ? `${question.section} · ` : ''}{question.topic}
                 </div>
               )}
@@ -757,44 +752,39 @@ export const PracticeView: React.FC<Props> = ({
                       <button
                         type="button"
                         onClick={() => setShowHint((v) => !v)}
-                        className="inline-flex items-center gap-1.5 text-xs text-zinc-500 hover:text-zinc-950 font-medium transition cursor-pointer"
+                        className="inline-flex items-center gap-1.5 text-xs text-neutral-500 hover:text-neutral-950 font-medium transition cursor-pointer"
                       >
                         <Lightbulb className="w-3.5 h-3.5 text-amber-500" />
                         {showHint ? '收起提示' : '查看巧记 / 提示'}
                       </button>
-                      <Disclosure open={showHint}>
+                      <MagicDisclosure open={showHint}>
                         <div className="mt-2 rounded-xl bg-amber-50/70 border border-amber-200/80 px-3.5 py-2.5 text-xs sm:text-sm text-amber-950">
                           {question.hint}
                         </div>
-                      </Disclosure>
+                      </MagicDisclosure>
                     </div>
                   )}
 
                   {!clozeResult ? (
                     <div className="flex flex-wrap items-center gap-2.5 pt-1">
-                      <button
-                        type="button"
-                        onClick={submitCloze}
-                        className="px-5 py-2.5 rounded-xl bg-zinc-950 hover:bg-zinc-800 text-white text-sm font-medium transition cursor-pointer"
-                      >
+                      <ShimmerButton onClick={submitCloze} className="px-5 py-2.5">
                         提交核对（Enter）
-                      </button>
-                      <button
-                        type="button"
+                      </ShimmerButton>
+                      <ShinyButton
                         onClick={() => {
                           setBlankInputs(question.blanks.map(() => ''));
                           void submitCloze();
                         }}
-                        className="px-4 py-2.5 rounded-xl border border-zinc-200 bg-white hover:bg-zinc-50 text-zinc-700 text-sm transition cursor-pointer"
+                        className="px-4 py-2.5"
                       >
                         直接看答案
-                      </button>
+                      </ShinyButton>
                     </div>
                   ) : (
                     <motion.div
                       initial={{ opacity: 0, y: 6 }}
                       animate={{ opacity: 1, y: 0 }}
-                      className="space-y-4 pt-4 border-t border-zinc-100"
+                      className="space-y-4 pt-4 border-t border-neutral-100"
                     >
                       <div
                         className={`rounded-xl p-4 flex items-center justify-between ${
@@ -814,38 +804,30 @@ export const PracticeView: React.FC<Props> = ({
                         <span className="text-xs font-mono tabular-nums opacity-80">{clozeResult.score}/100</span>
                       </div>
 
-                      <div className="rounded-xl bg-zinc-50/90 border border-zinc-200/80 p-4 space-y-2 text-sm">
-                        <div className="font-semibold text-zinc-900 text-xs uppercase tracking-wider">完整标准表述</div>
-                        <p className="text-zinc-800 leading-relaxed">{question.full_answer}</p>
+                      <div className="rounded-xl bg-neutral-50/90 border border-neutral-200/80 p-4 space-y-2 text-sm">
+                        <div className="font-semibold text-neutral-900 text-xs uppercase tracking-wider">完整标准表述</div>
+                        <p className="text-neutral-800 leading-relaxed">{question.full_answer}</p>
                         {question.hint && (
                           <p className="text-amber-900 bg-amber-50/80 border border-amber-200/70 rounded-lg px-3 py-1.5 text-xs">
                             巧记提示：{question.hint}
                           </p>
                         )}
                         {question.explanation && (
-                          <p className="text-zinc-500 text-xs leading-relaxed pt-2 border-t border-zinc-200/60">
+                          <p className="text-neutral-500 text-xs leading-relaxed pt-2 border-t border-neutral-200/60">
                             解析与考情：{question.explanation}
                           </p>
                         )}
                       </div>
 
                       <div className="flex items-center justify-end gap-2.5">
-                        <button
-                          type="button"
-                          onClick={() => resetCardState(question)}
-                          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-zinc-200 bg-white hover:bg-zinc-50 text-zinc-700 text-sm transition cursor-pointer"
-                        >
+                        <ShinyButton onClick={() => resetCardState(question)}>
                           <RotateCcw className="w-3.5 h-3.5" />
                           再默一遍
-                        </button>
-                        <button
-                          type="button"
-                          onClick={handleNext}
-                          className="inline-flex items-center gap-1.5 px-5 py-2 rounded-xl bg-zinc-950 hover:bg-zinc-800 text-white text-sm font-medium transition cursor-pointer"
-                        >
+                        </ShinyButton>
+                        <ShimmerButton onClick={handleNext} className="px-5">
                           下一题
                           <ArrowRight className="w-4 h-4" />
-                        </button>
+                        </ShimmerButton>
                       </div>
                     </motion.div>
                   )}
@@ -853,30 +835,32 @@ export const PracticeView: React.FC<Props> = ({
               ) : (
                 /* RECITATION QUESTION */
                 <div className="space-y-5">
-                  <TextEffect as="h2" className="text-xl sm:text-2xl font-semibold text-zinc-950 tracking-tight leading-snug">
-                    {question.prompt}
-                  </TextEffect>
+                  <BlurFade>
+                    <h2 className="text-xl sm:text-2xl font-semibold text-neutral-950 tracking-tight leading-snug">
+                      {question.prompt}
+                    </h2>
+                  </BlurFade>
 
                   {question.hint && (
                     <div>
                       <button
                         type="button"
                         onClick={() => setShowHint((v) => !v)}
-                        className="inline-flex items-center gap-1.5 text-xs text-zinc-500 hover:text-zinc-950 font-medium transition cursor-pointer"
+                        className="inline-flex items-center gap-1.5 text-xs text-neutral-500 hover:text-neutral-950 font-medium transition cursor-pointer"
                       >
                         <Lightbulb className="w-3.5 h-3.5 text-amber-500" />
                         {showHint ? '收起巧记提示' : '偷看巧记口诀 / 关键词提示'}
                       </button>
-                      <Disclosure open={showHint}>
+                      <MagicDisclosure open={showHint}>
                         <div className="mt-2 rounded-xl bg-amber-50/70 border border-amber-200/80 px-3.5 py-2.5 text-xs sm:text-sm text-amber-950">
                           {question.hint}
                         </div>
-                      </Disclosure>
+                      </MagicDisclosure>
                     </div>
                   )}
 
                   <div>
-                    <label className="block text-[11px] font-medium text-zinc-500 mb-1.5">
+                    <label className="block text-[11px] font-medium text-neutral-500 mb-1.5">
                       默写区（支持直接默写后点「AI 逐点批改」，或在脑中背诵后直接展开标准采分点自评）
                     </label>
                     <textarea
@@ -884,28 +868,23 @@ export const PracticeView: React.FC<Props> = ({
                       value={recitationText}
                       onChange={(e) => setRecitationText(e.target.value)}
                       placeholder="请在此默写要点（建议分点作答，例如 1. ... 2. ...）"
-                      className="w-full rounded-xl mp-input p-3.5 text-sm leading-relaxed"
+                      className="w-full rounded-xl magic-input p-3.5 text-sm leading-relaxed"
                     />
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2.5">
-                    <button
-                      type="button"
-                      onClick={() => setRevealed(true)}
-                      className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-zinc-950 hover:bg-zinc-800 text-white text-sm font-medium transition cursor-pointer"
-                    >
+                    <ShimmerButton onClick={() => setRevealed(true)} className="px-5 py-2.5">
                       <Eye className="w-4 h-4" />
                       核对标准采分点
-                    </button>
-                    <button
-                      type="button"
+                    </ShimmerButton>
+                    <ShinyButton
                       disabled={aiGrading || !recitationText.trim()}
                       onClick={runAiGrade}
-                      className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl border border-zinc-200 bg-white hover:border-zinc-400 disabled:opacity-50 text-zinc-900 text-sm font-medium transition cursor-pointer"
+                      className="px-4 py-2.5"
                     >
                       {aiGrading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4 text-amber-500" />}
                       AI 逐点语义批改
-                    </button>
+                    </ShinyButton>
                   </div>
 
                   {aiGradeError && (
@@ -919,10 +898,10 @@ export const PracticeView: React.FC<Props> = ({
                     <motion.div
                       initial={{ opacity: 0, y: 6 }}
                       animate={{ opacity: 1, y: 0 }}
-                      className="rounded-xl border border-zinc-200 bg-zinc-50 p-4 space-y-2.5 text-sm"
+                      className="rounded-xl border border-neutral-200 bg-neutral-50 p-4 space-y-2.5 text-sm"
                     >
                       <div className="flex items-center justify-between">
-                        <span className="font-semibold text-zinc-950 flex items-center gap-1.5 text-xs">
+                        <span className="font-semibold text-neutral-950 flex items-center gap-1.5 text-xs">
                           <Sparkles className="w-3.5 h-3.5 text-amber-500" />
                           AI 语义批改结果
                         </span>
@@ -950,20 +929,20 @@ export const PracticeView: React.FC<Props> = ({
                           {aiGrade.missed_points.join('；')}
                         </div>
                       )}
-                      {aiGrade.feedback && <p className="text-xs text-zinc-600 leading-relaxed">{aiGrade.feedback}</p>}
+                      {aiGrade.feedback && <p className="text-xs text-neutral-600 leading-relaxed">{aiGrade.feedback}</p>}
                     </motion.div>
                   )}
 
                   {/* Standard Answer Points */}
-                  <Disclosure open={revealed}>
-                    <div className="space-y-4 pt-4 border-t border-zinc-100">
-                      <div className="rounded-xl bg-zinc-50/90 border border-zinc-200/80 p-4 sm:p-5 space-y-3">
-                        <div className="font-semibold text-zinc-900 text-xs uppercase tracking-wider">标准采分点清单</div>
+                  <MagicDisclosure open={revealed}>
+                    <div className="space-y-4 pt-4 border-t border-neutral-100">
+                      <div className="rounded-xl bg-neutral-50/90 border border-neutral-200/80 p-4 sm:p-5 space-y-3">
+                        <div className="font-semibold text-neutral-900 text-xs uppercase tracking-wider">标准采分点清单</div>
                         {question.answer_points.length > 0 ? (
                           <ul className="space-y-2.5">
                             {question.answer_points.map((pt, idx) => (
-                              <li key={idx} className="flex items-start gap-2.5 text-sm text-zinc-800 leading-relaxed">
-                                <span className="shrink-0 w-5 h-5 rounded-md bg-zinc-900 text-white font-mono text-[11px] font-medium flex items-center justify-center mt-0.5">
+                              <li key={idx} className="flex items-start gap-2.5 text-sm text-neutral-800 leading-relaxed">
+                                <span className="shrink-0 w-5 h-5 rounded-full bg-neutral-900 text-white font-mono text-[11px] font-medium flex items-center justify-center mt-0.5">
                                   {idx + 1}
                                 </span>
                                 <span>{pt}</span>
@@ -971,14 +950,14 @@ export const PracticeView: React.FC<Props> = ({
                             ))}
                           </ul>
                         ) : (
-                          <p className="text-sm text-zinc-800 leading-relaxed whitespace-pre-line">
+                          <p className="text-sm text-neutral-800 leading-relaxed whitespace-pre-line">
                             {question.full_answer}
                           </p>
                         )}
 
                         {question.explanation && (
-                          <div className="pt-2.5 border-t border-zinc-200/70 text-xs text-zinc-500 leading-relaxed">
-                            <strong className="text-zinc-700">考情与易错提示：</strong>
+                          <div className="pt-2.5 border-t border-neutral-200/70 text-xs text-neutral-500 leading-relaxed">
+                            <strong className="text-neutral-700">考情与易错提示：</strong>
                             {question.explanation}
                           </div>
                         )}
@@ -987,25 +966,25 @@ export const PracticeView: React.FC<Props> = ({
                       <div className="flex flex-wrap items-center justify-between gap-3">
                         {!recitationSubmitted ? (
                           <div className="flex flex-wrap items-center gap-2">
-                            <span className="text-xs text-zinc-500 mr-1">记录本次背诵掌握度：</span>
+                            <span className="text-xs text-neutral-500 mr-1">记录本次背诵掌握度：</span>
                             <button
                               type="button"
                               onClick={() => void recordRecitation('mastered')}
-                              className="px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-medium transition cursor-pointer"
+                              className="px-3.5 py-1.5 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-medium transition cursor-pointer"
                             >
                               完全掌握
                             </button>
                             <button
                               type="button"
                               onClick={() => void recordRecitation('fuzzy')}
-                              className="px-3.5 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-white text-xs font-medium transition cursor-pointer"
+                              className="px-3.5 py-1.5 rounded-full bg-amber-500 hover:bg-amber-600 text-white text-xs font-medium transition cursor-pointer"
                             >
                               有点模糊
                             </button>
                             <button
                               type="button"
                               onClick={() => void recordRecitation('forgot')}
-                              className="px-3.5 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-medium transition cursor-pointer"
+                              className="px-3.5 py-1.5 rounded-full bg-rose-600 hover:bg-rose-700 text-white text-xs font-medium transition cursor-pointer"
                             >
                               没记住（入错题本）
                             </button>
@@ -1017,17 +996,13 @@ export const PracticeView: React.FC<Props> = ({
                           </span>
                         )}
 
-                        <button
-                          type="button"
-                          onClick={handleNext}
-                          className="inline-flex items-center gap-1.5 px-5 py-2 rounded-xl bg-zinc-950 hover:bg-zinc-800 text-white text-sm font-medium transition cursor-pointer"
-                        >
+                        <ShimmerButton onClick={handleNext} className="px-5">
                           下一题
                           <ArrowRight className="w-4 h-4" />
-                        </button>
+                        </ShimmerButton>
                       </div>
                     </div>
-                  </Disclosure>
+                  </MagicDisclosure>
                 </div>
               )}
             </div>

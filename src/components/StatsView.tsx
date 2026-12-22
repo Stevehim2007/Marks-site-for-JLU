@@ -3,7 +3,7 @@ import { Award, Bookmark, CheckCircle2, Flame, Pencil, Play, Plus, Search, Setti
 import { api, ApiError } from '../api';
 import type { ChapterMeta, QuestionItem, StatsResponse, User } from '../types';
 import { QuestionEditorModal } from './QuestionEditorModal';
-import { AnimatedNumber, Spotlight } from './motion-primitives';
+import { MagicCard, NumberTicker } from './magicui';
 
 interface Props {
   user: User;
@@ -99,47 +99,44 @@ export const StatsView: React.FC<Props> = ({
       {/* Overview Cards */}
       {stats && (
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
-          <div className="relative overflow-hidden bg-white rounded-2xl border border-zinc-200/80 p-4 shadow-xs">
-            <Spotlight size={180} />
-            <div className="text-xs text-zinc-500 flex items-center gap-1.5">
+          <MagicCard className="p-4" gradientFrom="#10b981" gradientTo="#f59e0b">
+            <div className="text-xs text-neutral-500 flex items-center gap-1.5">
               <CheckCircle2 className="w-4 h-4 text-emerald-600" />
               累计刷题（去重）/ 正确率
             </div>
-            <div className="mt-2 text-2xl font-semibold tracking-tight text-zinc-950">
-              <AnimatedNumber value={stats.overview.touchedQuestions} />
-              <span className="text-xs font-normal text-zinc-500 ml-1">题</span>
+            <div className="mt-2 text-2xl font-semibold tracking-tight text-neutral-950">
+              <NumberTicker value={stats.overview.touchedQuestions} />
+              <span className="text-xs font-normal text-neutral-500 ml-1">题</span>
               <span className="text-sm font-mono font-medium text-emerald-700 ml-2">
-                <AnimatedNumber value={stats.overview.accuracy} suffix="%" />
+                <NumberTicker value={stats.overview.accuracy} suffix="%" />
               </span>
             </div>
             {stats.overview.totalAttempts > stats.overview.touchedQuestions && (
-              <div className="mt-1 text-[11px] text-zinc-400">
+              <div className="mt-1 text-[11px] text-neutral-400">
                 共提交 {stats.overview.totalAttempts} 人次（同题重刷不重复计题数）
               </div>
             )}
-          </div>
+          </MagicCard>
 
-          <div className="relative overflow-hidden bg-white rounded-2xl border border-zinc-200/80 p-4 shadow-xs">
-            <Spotlight size={180} />
-            <div className="text-xs text-zinc-500 flex items-center gap-1.5">
+          <MagicCard className="p-4" gradientFrom="#f59e0b" gradientTo="#fb7185">
+            <div className="text-xs text-neutral-500 flex items-center gap-1.5">
               <Award className="w-4 h-4 text-amber-600" />
               已掌握题目
             </div>
-            <div className="mt-2 text-2xl font-semibold tracking-tight text-zinc-950">
-              <AnimatedNumber value={stats.overview.masteredQuestions} />
-              <span className="text-xs font-normal text-zinc-500 ml-1">/ 已练 {stats.overview.touchedQuestions}</span>
+            <div className="mt-2 text-2xl font-semibold tracking-tight text-neutral-950">
+              <NumberTicker value={stats.overview.masteredQuestions} />
+              <span className="text-xs font-normal text-neutral-500 ml-1">/ 已练 {stats.overview.touchedQuestions}</span>
             </div>
-          </div>
+          </MagicCard>
 
-          <div className="relative overflow-hidden bg-white rounded-2xl border border-zinc-200/80 p-4 shadow-xs flex flex-col justify-between">
-            <Spotlight size={180} />
-            <div className="text-xs text-zinc-500 flex items-center gap-1.5">
+          <MagicCard className="p-4 flex flex-col justify-between" gradientFrom="#f43f5e" gradientTo="#f59e0b">
+            <div className="text-xs text-neutral-500 flex items-center gap-1.5">
               <XCircle className="w-4 h-4 text-rose-600" />
               错题本待攻克
             </div>
             <div className="mt-2 flex items-end justify-between">
               <span className="text-2xl font-semibold tracking-tight text-rose-700">
-                <AnimatedNumber value={stats.overview.wrongQuestions} />
+                <NumberTicker value={stats.overview.wrongQuestions} />
               </span>
               {stats.overview.wrongQuestions > 0 && (
                 <button
@@ -151,26 +148,28 @@ export const StatsView: React.FC<Props> = ({
                 </button>
               )}
             </div>
-          </div>
+          </MagicCard>
 
-          <div className="bg-white rounded-2xl border border-zinc-200/80 p-4 shadow-xs flex flex-col justify-between">
-            <div className="text-xs text-zinc-500 flex items-center gap-1.5">
+          <MagicCard className="p-4 flex flex-col justify-between" gradientFrom="#f59e0b" gradientTo="#fb7185">
+            <div className="text-xs text-neutral-500 flex items-center gap-1.5">
               <Bookmark className="w-4 h-4 text-amber-500" />
               我的收藏题
             </div>
             <div className="mt-2 flex items-end justify-between">
-              <span className="text-2xl font-bold text-zinc-900">{stats.overview.bookmarkedQuestions}</span>
+              <span className="text-2xl font-semibold tracking-tight text-neutral-950">
+                <NumberTicker value={stats.overview.bookmarkedQuestions} />
+              </span>
               {stats.overview.bookmarkedQuestions > 0 && (
                 <button
                   type="button"
                   onClick={() => onStartFilteredPractice({ priority: 'bookmarked' })}
-                  className="text-xs px-2.5 py-1 rounded-lg bg-amber-50 text-amber-800 hover:bg-amber-100 font-medium cursor-pointer"
+                  className="text-xs px-2.5 py-1 rounded-full bg-amber-50 text-amber-800 hover:bg-amber-100 font-medium cursor-pointer"
                 >
                   刷收藏
                 </button>
               )}
             </div>
-          </div>
+          </MagicCard>
         </div>
       )}
 

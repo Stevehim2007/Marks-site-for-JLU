@@ -18,7 +18,12 @@ import { KnowledgeView } from './components/KnowledgeView';
 import { StatsView } from './components/StatsView';
 import { AiSettingsView } from './components/AiSettingsView';
 import { AdminView } from './components/AdminView';
-import { AnimatedTabs, MotionModalBackdrop } from './components/motion-primitives';
+import {
+  DotPattern,
+  MagicModalBackdrop,
+  MagicTabs,
+  ShimmerButton,
+} from './components/magicui';
 
 type Tab = 'practice' | 'knowledge' | 'stats' | 'ai' | 'admin';
 
@@ -68,9 +73,10 @@ export default function App() {
 
   if (!authChecked) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-zinc-50 text-zinc-500 text-sm">
-        <span className="inline-flex items-center gap-2 font-mono text-xs tracking-wide">
-          <span className="h-2 w-2 rounded-full bg-zinc-900 animate-pulse" />
+      <div className="relative min-h-screen flex items-center justify-center bg-neutral-50 text-neutral-500 text-sm overflow-hidden">
+        <DotPattern className="[mask-image:radial-gradient(360px_circle_at_center,white,transparent)]" />
+        <span className="relative z-10 inline-flex items-center gap-2 font-mono text-xs tracking-wide">
+          <span className="h-2 w-2 rounded-full bg-rose-500 animate-pulse" />
           正在加载吉大马原抽背系统...
         </span>
       </div>
@@ -99,20 +105,30 @@ export default function App() {
   }
 
   return (
-    <div className="min-h-screen flex flex-col bg-zinc-50 text-zinc-900">
-      {/* Top Navbar */}
-      <header className="sticky top-0 z-20 bg-white/80 backdrop-blur-md border-b border-zinc-200/80">
-        <div className="max-w-5xl mx-auto px-4 h-15 flex items-center justify-between gap-3">
+    <div className="relative min-h-screen flex flex-col bg-neutral-50 text-neutral-900">
+      {/* Subtle Magic UI Ambient DotPattern */}
+      <div className="pointer-events-none fixed inset-0 z-0 overflow-hidden">
+        <DotPattern
+          width={22}
+          height={22}
+          cr={1}
+          className="fill-neutral-400/25 [mask-image:radial-gradient(700px_circle_at_50%_0%,white,transparent)]"
+        />
+      </div>
+
+      {/* Top Glass Header */}
+      <header className="sticky top-0 z-30 bg-white/80 backdrop-blur-lg border-b border-neutral-200/80">
+        <div className="max-w-5xl mx-auto px-4 h-16 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 shrink-0 min-w-0">
-            <div className="w-8 h-8 shrink-0 rounded-lg bg-zinc-950 text-zinc-50 flex items-center justify-center font-semibold text-xs tracking-tight shadow-xs">
+            <div className="w-8 h-8 shrink-0 rounded-xl bg-gradient-to-br from-neutral-950 via-neutral-800 to-rose-900 text-white flex items-center justify-center font-semibold text-xs tracking-tight shadow-xs ring-1 ring-black/10">
               马原
             </div>
             <div className="min-w-0">
-              <div className="font-semibold text-zinc-950 text-sm tracking-tight leading-tight whitespace-nowrap">
+              <div className="font-semibold text-neutral-950 text-sm tracking-tight leading-tight whitespace-nowrap">
                 吉大马原智能抽背
               </div>
               <div
-                className="text-[11px] font-mono text-zinc-400 hidden sm:block whitespace-nowrap tabular-nums"
+                className="text-[11px] font-mono text-neutral-400 hidden sm:block whitespace-nowrap tabular-nums"
                 title={`填空 ${meta.totals.cloze} 题 · 默写 ${meta.totals.recitation} 题 · 考点 ${meta.totals.knowledgePoints} 条`}
               >
                 {meta.totals.questions} 题 · {meta.totals.knowledgePoints} 考点
@@ -120,21 +136,21 @@ export default function App() {
             </div>
           </div>
 
-          {/* Desktop Nav (Motion-Primitives AnimatedTabs) */}
+          {/* Desktop Pill Nav (Magic UI) */}
           <nav className="hidden lg:flex items-center shrink-0">
-            <AnimatedTabs
+            <MagicTabs
               items={navItems}
               activeId={tab}
               onChange={setTab}
-              layoutPrefix="top-nav"
+              layoutPrefix="magic-top-nav"
             />
           </nav>
 
-          {/* User Info */}
+          {/* User Controls */}
           <div className="flex items-center gap-2 shrink-0">
             <div className="text-right hidden sm:block whitespace-nowrap pr-1">
-              <div className="text-xs font-medium text-zinc-900 max-w-[110px] truncate">{user.display_name}</div>
-              <div className="text-[10px] font-mono uppercase tracking-wider text-zinc-400">
+              <div className="text-xs font-medium text-neutral-900 max-w-[110px] truncate">{user.display_name}</div>
+              <div className="text-[10px] font-mono uppercase tracking-wider text-neutral-400">
                 {user.role === 'admin' ? 'ADMIN' : 'STUDENT'}
               </div>
             </div>
@@ -145,7 +161,7 @@ export default function App() {
                 setSettingsMsg('');
                 setSettingsOpen(true);
               }}
-              className="p-2 rounded-lg border border-zinc-200 bg-white text-zinc-500 hover:text-zinc-950 hover:border-zinc-300 transition cursor-pointer shrink-0"
+              className="p-2 rounded-full border border-neutral-200 bg-white text-neutral-500 hover:text-neutral-950 hover:border-neutral-300 transition cursor-pointer shrink-0"
               title="学习设置（错题移出规则）"
             >
               <Settings className="w-4 h-4" />
@@ -153,7 +169,7 @@ export default function App() {
             <button
               type="button"
               onClick={handleLogout}
-              className="p-2 rounded-lg border border-zinc-200 bg-white text-zinc-500 hover:text-rose-700 hover:border-rose-200 transition cursor-pointer shrink-0"
+              className="p-2 rounded-full border border-neutral-200 bg-white text-neutral-500 hover:text-rose-600 hover:border-rose-200 transition cursor-pointer shrink-0"
               title="退出登录"
             >
               <LogOut className="w-4 h-4" />
@@ -162,14 +178,14 @@ export default function App() {
         </div>
 
         {/* Tablet & Mobile Nav */}
-        <div className="lg:hidden border-t border-zinc-100 px-3 py-1.5 flex items-center gap-1.5 overflow-x-auto bg-white/90">
+        <div className="lg:hidden border-t border-neutral-100 px-3 py-1.5 flex items-center gap-1.5 overflow-x-auto bg-white/90">
           {navItems.map((item) => (
             <button
               key={item.id}
               type="button"
               onClick={() => setTab(item.id)}
-              className={`shrink-0 whitespace-nowrap px-3 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5 transition cursor-pointer ${
-                tab === item.id ? 'bg-zinc-950 text-white' : 'text-zinc-600 hover:bg-zinc-100'
+              className={`shrink-0 whitespace-nowrap px-3 py-1.5 rounded-full text-xs font-medium flex items-center gap-1.5 transition cursor-pointer ${
+                tab === item.id ? 'bg-neutral-950 text-white' : 'text-neutral-600 hover:bg-neutral-100'
               }`}
             >
               {item.icon}
@@ -180,7 +196,7 @@ export default function App() {
       </header>
 
       {/* Main Content */}
-      <main className="flex-1 max-w-5xl w-full mx-auto px-4 py-6">
+      <main className="relative z-10 flex-1 max-w-5xl w-full mx-auto px-4 py-6">
         {/* Keep PracticeView mounted across tab switches so current question & strategy never reset */}
         <div className={tab === 'practice' ? '' : 'hidden'}>
           <PracticeView
@@ -226,38 +242,38 @@ export default function App() {
       {/* Quick Study Settings Modal */}
       <AnimatePresence>
         {settingsOpen && (
-          <MotionModalBackdrop onClose={() => setSettingsOpen(false)}>
-            <div className="bg-white rounded-2xl border border-zinc-200 shadow-2xl w-full max-w-md p-5 space-y-4">
+          <MagicModalBackdrop onClose={() => setSettingsOpen(false)}>
+            <div className="bg-white rounded-2xl border border-neutral-200 shadow-2xl w-full max-w-md p-5 space-y-4">
               <div className="flex items-center justify-between">
-                <h3 className="font-semibold text-zinc-950 text-sm tracking-tight flex items-center gap-2">
-                  <Settings className="w-4 h-4 text-zinc-700" />
+                <h3 className="font-semibold text-neutral-950 text-sm tracking-tight flex items-center gap-2">
+                  <Settings className="w-4 h-4 text-neutral-700" />
                   个人学习设置
                 </h3>
                 <button
                   type="button"
                   onClick={() => setSettingsOpen(false)}
-                  className="p-1.5 rounded-lg hover:bg-zinc-100 text-zinc-400 hover:text-zinc-900 transition cursor-pointer"
+                  className="p-1.5 rounded-full hover:bg-neutral-100 text-neutral-400 hover:text-neutral-900 transition cursor-pointer"
                 >
                   <X className="w-4 h-4" />
                 </button>
               </div>
 
               <div className="space-y-2 text-sm">
-                <label className="block font-medium text-zinc-900 text-xs">错题本自动移出阈值</label>
-                <p className="text-xs text-zinc-500 leading-relaxed">
-                  做错进入错题本的题目，经过连续重刷答对多少次后自动移出错题本？（填 <code className="px-1 py-0.5 rounded bg-zinc-100 font-mono text-zinc-800">0</code> 表示永不自动移出）
+                <label className="block font-medium text-neutral-900 text-xs">错题本自动移出阈值</label>
+                <p className="text-xs text-neutral-500 leading-relaxed">
+                  做错进入错题本的题目，经过连续重刷答对多少次后自动移出错题本？（填 <code className="px-1 py-0.5 rounded bg-neutral-100 font-mono text-neutral-800">0</code> 表示永不自动移出）
                 </p>
                 <div className="flex items-center gap-2 pt-1">
-                  <span className="text-xs text-zinc-600">连续重刷答对</span>
+                  <span className="text-xs text-neutral-600">连续重刷答对</span>
                   <input
                     type="number"
                     min={0}
                     max={20}
                     value={thresholdDraft}
                     onChange={(e) => setThresholdDraft(Math.max(0, Math.min(20, Number(e.target.value) || 0)))}
-                    className="w-20 rounded-lg mp-input px-3 py-1.5 text-center font-mono text-sm tabular-nums"
+                    className="w-20 rounded-xl magic-input px-3 py-1.5 text-center font-mono text-sm tabular-nums"
                   />
-                  <span className="text-xs text-zinc-600">次后自动移出</span>
+                  <span className="text-xs text-neutral-600">次后自动移出</span>
                 </div>
               </div>
 
@@ -267,16 +283,15 @@ export default function App() {
                 </div>
               )}
 
-              <div className="flex justify-end gap-2 pt-3 border-t border-zinc-100">
+              <div className="flex justify-end gap-2 pt-3 border-t border-neutral-100">
                 <button
                   type="button"
                   onClick={() => setSettingsOpen(false)}
-                  className="px-4 py-2 rounded-lg border border-zinc-200 hover:bg-zinc-50 text-zinc-700 text-xs font-medium transition cursor-pointer"
+                  className="px-4 py-2 rounded-xl border border-neutral-200 hover:bg-neutral-50 text-neutral-700 text-xs font-medium transition cursor-pointer"
                 >
                   关闭
                 </button>
-                <button
-                  type="button"
+                <ShimmerButton
                   disabled={savingSettings}
                   onClick={async () => {
                     setSavingSettings(true);
@@ -298,13 +313,12 @@ export default function App() {
                       setSavingSettings(false);
                     }
                   }}
-                  className="px-4 py-2 rounded-lg bg-zinc-950 hover:bg-zinc-800 disabled:opacity-60 text-white text-xs font-medium transition cursor-pointer"
                 >
                   {savingSettings ? '保存中...' : '保存设置'}
-                </button>
+                </ShimmerButton>
               </div>
             </div>
-          </MotionModalBackdrop>
+          </MagicModalBackdrop>
         )}
       </AnimatePresence>
     </div>
