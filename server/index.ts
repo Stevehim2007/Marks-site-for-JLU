@@ -108,7 +108,7 @@ app.post('/api/auth/register', async (c) => {
 
     createSession(c, userId);
     const user = db
-      .prepare(`SELECT id, username, display_name, role, invite_code_used, created_at FROM users WHERE id = ?`)
+      .prepare(`SELECT id, username, display_name, role, invite_code_used, wrong_clear_threshold, created_at FROM users WHERE id = ?`)
       .get(userId);
     return c.json({ user }, 201);
   } catch (err) {
@@ -123,7 +123,7 @@ app.post('/api/auth/login', async (c) => {
   const password = String(body.password || '');
 
   const row = db
-    .prepare(`SELECT id, username, display_name, password_hash, role, invite_code_used, created_at FROM users WHERE username = ? LIMIT 1`)
+    .prepare(`SELECT id, username, display_name, password_hash, role, invite_code_used, wrong_clear_threshold, created_at FROM users WHERE username = ? LIMIT 1`)
     .get(username) as (AuthUser & { password_hash: string }) | undefined;
 
   if (!row || !verifyPassword(password, row.password_hash)) {
@@ -138,6 +138,7 @@ app.post('/api/auth/login', async (c) => {
       display_name: row.display_name,
       role: row.role,
       invite_code_used: row.invite_code_used,
+      wrong_clear_threshold: Number(row.wrong_clear_threshold ?? 2),
       created_at: row.created_at,
     },
   });
@@ -151,6 +152,36 @@ app.post('/api/auth/logout', (c) => {
 app.get('/api/auth/me', (c) => {
   const user = getUserFromContext(c);
   return c.json({ user });
+});
+
+app.get('/api/user/preferences', requireAuth, (c) => {
+  const user = c.get('user');
+  return c.json({ wrongClearThreshold: user.wrong_clear_threshold });
+});
+
+app.put('/api/user/preferences', requireAuth, async (c) => {
+  const user = c.get('user');
+  const body = (await c.req.json().catch(() => ({}))) as { wrongClearThreshold?: number };
+  const raw = Number(body.wrongClearThreshold);
+  if (!Number.isFinite(raw) || raw < 0 || raw > 20) {
+    return c.json({ error: '重刷移出次数需在 0~20 之间（0 表示永不自动移出）' }, 400);
+  }
+  const threshold = Math.round(raw);
+  db.prepare(`UPDATE users SET wrong_clear_threshold = ? WHERE id = ?`).run(threshold, user.id);
+
+  let clearedCount = 0;
+  if (threshold > 0) {
+    const res = db
+      .prepare(`
+        UPDATE user_question_stats
+        SET in_wrong_book = 0
+        WHERE user_id = ? AND in_wrong_book = 1 AND consecutive_correct >= ?
+      `)
+      .run(user.id, threshold);
+    clearedCount = Number(res.changes || 0);
+  }
+
+  return c.json({ wrongClearThreshold: threshold, clearedCount });
 });
 
 // -------------------- Meta & Chapters --------------------
@@ -208,7 +239,73 @@ app.get('/api/meta', requireAuth, (c) => {
   return c.json({ chapters, totals });
 });
 
-// -------------------- Questions: Random Draw & Browse --------------------
+// -------------------- Questions: Random Draw, Browse & CRUD --------------------
+interface QuestionStatsSummary {
+  attempts: number;
+  correct: number;
+  wrong: number;
+  accuracy: number | null;
+}
+
+function calcAccuracy(correct: number, attempts: number): number | null {
+  return attempts > 0 ? Math.round((correct / attempts) * 100) : null;
+}
+
+function getGlobalStatsMap(questionIds: number[]): Map<number, QuestionStatsSummary> {
+  const map = new Map<number, QuestionStatsSummary>();
+  if (questionIds.length === 0) return map;
+  const placeholders = questionIds.map(() => '?').join(',');
+  const rows = db
+    .prepare(`
+      SELECT question_id,
+        SUM(attempts) as attempts,
+        SUM(correct_count) as correct,
+        SUM(wrong_count) as wrong
+      FROM user_question_stats
+      WHERE question_id IN (${placeholders})
+      GROUP BY question_id
+    `)
+    .all(...questionIds) as Array<{ question_id: number; attempts: number; correct: number; wrong: number }>;
+  for (const r of rows) {
+    const attempts = Number(r.attempts || 0);
+    const correct = Number(r.correct || 0);
+    const wrong = Number(r.wrong || 0);
+    map.set(Number(r.question_id), {
+      attempts,
+      correct,
+      wrong,
+      accuracy: calcAccuracy(correct, attempts),
+    });
+  }
+  return map;
+}
+
+function enrichQuestionRows(rows: Record<string, unknown>[]) {
+  const ids = rows.map((r) => Number(r.id)).filter((n) => Number.isFinite(n));
+  const globalMap = getGlobalStatsMap(ids);
+  return rows.map((row) => {
+    const q = mapQuestionRow(row);
+    const uAttempts = Number(row.user_attempts || 0);
+    const uCorrect = Number(row.user_correct || 0);
+    const uWrong = Number(row.user_wrong || 0);
+    const g = globalMap.get(q.id) || { attempts: 0, correct: 0, wrong: 0, accuracy: null };
+    return {
+      ...q,
+      userStats: {
+        attempts: uAttempts,
+        correct: uCorrect,
+        wrong: uWrong,
+        accuracy: calcAccuracy(uCorrect, uAttempts),
+        mastery: Number(row.user_mastery || 0),
+        bookmarked: Number(row.user_bookmarked || 0) === 1,
+        inWrongBook: Number(row.user_in_wrong_book || 0) === 1,
+        consecutiveCorrect: Number(row.user_consecutive_correct || 0),
+      },
+      globalStats: g,
+    };
+  });
+}
+
 app.get('/api/questions/random', requireAuth, (c) => {
   const user = c.get('user');
   const chapter = c.req.query('chapter') || 'all';
@@ -235,7 +332,7 @@ app.get('/api/questions/random', requireAuth, (c) => {
   if (priority === 'high') {
     conditions.push('q.importance >= 3');
   } else if (priority === 'wrong') {
-    conditions.push('COALESCE(s.wrong_count, 0) > 0');
+    conditions.push('COALESCE(s.in_wrong_book, 0) = 1');
   } else if (priority === 'unmastered') {
     conditions.push('COALESCE(s.mastery, 0) < 2');
   } else if (priority === 'bookmarked') {
@@ -257,7 +354,7 @@ app.get('/api/questions/random', requireAuth, (c) => {
       : priority === 'smart'
         ? `ORDER BY
              CASE
-               WHEN COALESCE(s.wrong_count, 0) > COALESCE(s.correct_count, 0) THEN 0
+               WHEN COALESCE(s.in_wrong_book, 0) = 1 THEN 0
                WHEN COALESCE(s.attempts, 0) = 0 THEN 1
                WHEN COALESCE(s.mastery, 0) < 2 THEN 2
                ELSE 3
@@ -273,7 +370,9 @@ app.get('/api/questions/random', requireAuth, (c) => {
       COALESCE(s.correct_count, 0) as user_correct,
       COALESCE(s.wrong_count, 0) as user_wrong,
       COALESCE(s.mastery, 0) as user_mastery,
-      COALESCE(s.is_bookmarked, 0) as user_bookmarked
+      COALESCE(s.is_bookmarked, 0) as user_bookmarked,
+      COALESCE(s.in_wrong_book, 0) as user_in_wrong_book,
+      COALESCE(s.consecutive_correct, 0) as user_consecutive_correct
     FROM questions q
     LEFT JOIN user_question_stats s ON s.question_id = q.id AND s.user_id = ?
     ${where}
@@ -282,18 +381,7 @@ app.get('/api/questions/random', requireAuth, (c) => {
   `;
 
   const rows = db.prepare(sql).all(...params, limit) as Record<string, unknown>[];
-  const questions = rows.map((row) => ({
-    ...mapQuestionRow(row),
-    userStats: {
-      attempts: Number(row.user_attempts || 0),
-      correct: Number(row.user_correct || 0),
-      wrong: Number(row.user_wrong || 0),
-      mastery: Number(row.user_mastery || 0),
-      bookmarked: Number(row.user_bookmarked || 0) === 1,
-    },
-  }));
-
-  return c.json({ questions });
+  return c.json({ questions: enrichQuestionRows(rows) });
 });
 
 app.get('/api/questions', requireAuth, (c) => {
@@ -323,7 +411,7 @@ app.get('/api/questions', requireAuth, (c) => {
     params.push(like, like, like);
   }
   if (filter === 'wrong') {
-    conditions.push('COALESCE(s.wrong_count, 0) > 0');
+    conditions.push('COALESCE(s.in_wrong_book, 0) = 1');
   } else if (filter === 'bookmarked') {
     conditions.push('COALESCE(s.is_bookmarked, 0) = 1');
   } else if (filter === 'ai') {
@@ -346,7 +434,9 @@ app.get('/api/questions', requireAuth, (c) => {
         COALESCE(s.correct_count, 0) as user_correct,
         COALESCE(s.wrong_count, 0) as user_wrong,
         COALESCE(s.mastery, 0) as user_mastery,
-        COALESCE(s.is_bookmarked, 0) as user_bookmarked
+        COALESCE(s.is_bookmarked, 0) as user_bookmarked,
+        COALESCE(s.in_wrong_book, 0) as user_in_wrong_book,
+        COALESCE(s.consecutive_correct, 0) as user_consecutive_correct
       FROM questions q
       LEFT JOIN user_question_stats s ON s.question_id = q.id AND s.user_id = ?
       ${where}
@@ -359,17 +449,167 @@ app.get('/api/questions', requireAuth, (c) => {
     total,
     page,
     pageSize,
-    items: rows.map((row) => ({
-      ...mapQuestionRow(row),
-      userStats: {
-        attempts: Number(row.user_attempts || 0),
-        correct: Number(row.user_correct || 0),
-        wrong: Number(row.user_wrong || 0),
-        mastery: Number(row.user_mastery || 0),
-        bookmarked: Number(row.user_bookmarked || 0) === 1,
-      },
-    })),
+    items: enrichQuestionRows(rows),
   });
+});
+
+function validateAndNormalizeQuestionPayload(body: Record<string, unknown>, isAdmin: boolean) {
+  const type = body.type === 'recitation' ? 'recitation' : 'cloze';
+  let prompt = String(body.prompt || '').trim();
+  if (!prompt) return { error: '题干不能为空' } as const;
+
+  let blanks = Array.isArray(body.blanks) ? body.blanks.map((x) => String(x).trim()).filter(Boolean) : [];
+  let answerPoints = Array.isArray(body.answer_points)
+    ? body.answer_points.map((x) => String(x).trim()).filter(Boolean)
+    : [];
+  const fullAnswer = String(body.full_answer || '').trim();
+
+  if (type === 'cloze') {
+    prompt = prompt.replace(/[_＿]{2,}/g, '____');
+    const slotCount = (prompt.match(/____/g) || []).length;
+    if (slotCount === 0) return { error: '填空题题干中至少需要包含一个 ____ 挖空占位符' } as const;
+    if (blanks.length !== slotCount) {
+      return { error: `题干包含 ${slotCount} 个 ____，但填写了 ${blanks.length} 个答案，请保持数量一致` } as const;
+    }
+    answerPoints = [];
+  } else {
+    blanks = [];
+    if (answerPoints.length === 0 && fullAnswer) {
+      answerPoints = fullAnswer.split(/\n+/).map((s) => s.trim()).filter(Boolean);
+    }
+    if (answerPoints.length === 0 && !fullAnswer) {
+      return { error: '默写题请至少填写标准采分点或完整答案' } as const;
+    }
+  }
+
+  return {
+    data: {
+      type,
+      chapter: String(body.chapter || '导论').trim() || '导论',
+      section: String(body.section || '').trim(),
+      topic: String(body.topic || '').trim(),
+      prompt,
+      blanks,
+      answer_points: answerPoints,
+      full_answer: fullAnswer || (type === 'recitation' ? answerPoints.join('\n') : prompt),
+      hint: String(body.hint || '').trim(),
+      explanation: String(body.explanation || '').trim(),
+      importance: Math.max(1, Math.min(3, Math.round(Number(body.importance || 2)))),
+      weight: isAdmin && body.weight !== undefined ? Math.max(0, Math.round(Number(body.weight || 0))) : undefined,
+      source_book: String(body.source_book || '用户编辑').trim(),
+      page_ref: String(body.page_ref || '').trim(),
+    },
+  } as const;
+}
+
+app.post('/api/questions', requireAuth, async (c) => {
+  const user = c.get('user');
+  const body = (await c.req.json().catch(() => ({}))) as Record<string, unknown>;
+  const parsed = validateAndNormalizeQuestionPayload(body, user.role === 'admin');
+  if ('error' in parsed) return c.json({ error: parsed.error }, 400);
+  const d = parsed.data;
+  const seedKey = `usr_${crypto.randomBytes(8).toString('hex')}`;
+
+  const res = db
+    .prepare(`
+      INSERT INTO questions (
+        seed_key, type, chapter, section, topic, prompt, blanks_json, answer_points_json,
+        full_answer, hint, explanation, importance, weight, source, source_book, page_ref, created_by, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'bank', ?, ?, ?, datetime('now'))
+    `)
+    .run(
+      seedKey,
+      d.type,
+      d.chapter,
+      d.section,
+      d.topic,
+      d.prompt,
+      JSON.stringify(d.blanks),
+      JSON.stringify(d.answer_points),
+      d.full_answer,
+      d.hint,
+      d.explanation,
+      d.importance,
+      d.weight ?? 0,
+      d.source_book,
+      d.page_ref,
+      user.id,
+    );
+
+  const row = db
+    .prepare(`SELECT q.*, 0 as user_attempts, 0 as user_correct, 0 as user_wrong, 0 as user_mastery, 0 as user_bookmarked, 0 as user_in_wrong_book, 0 as user_consecutive_correct FROM questions q WHERE q.id = ?`)
+    .get(Number(res.lastInsertRowid)) as Record<string, unknown>;
+
+  return c.json({ question: enrichQuestionRows([row])[0] }, 201);
+});
+
+app.put('/api/questions/:id', requireAuth, async (c) => {
+  const user = c.get('user');
+  const id = Number(c.req.param('id'));
+  const existing = db.prepare(`SELECT * FROM questions WHERE id = ?`).get(id) as Record<string, unknown> | undefined;
+  if (!existing) return c.json({ error: '题目不存在' }, 404);
+
+  const body = (await c.req.json().catch(() => ({}))) as Record<string, unknown>;
+  const parsed = validateAndNormalizeQuestionPayload(body, user.role === 'admin');
+  if ('error' in parsed) return c.json({ error: parsed.error }, 400);
+  const d = parsed.data;
+
+  db.prepare(`
+    UPDATE questions SET
+      type = ?, chapter = ?, section = ?, topic = ?, prompt = ?,
+      blanks_json = ?, answer_points_json = ?, full_answer = ?,
+      hint = ?, explanation = ?, importance = ?,
+      weight = COALESCE(?, weight),
+      page_ref = ?, updated_at = datetime('now')
+    WHERE id = ?
+  `).run(
+    d.type,
+    d.chapter,
+    d.section,
+    d.topic,
+    d.prompt,
+    JSON.stringify(d.blanks),
+    JSON.stringify(d.answer_points),
+    d.full_answer,
+    d.hint,
+    d.explanation,
+    d.importance,
+    d.weight ?? null,
+    d.page_ref,
+    id,
+  );
+
+  const row = db
+    .prepare(`
+      SELECT q.*,
+        COALESCE(s.attempts, 0) as user_attempts,
+        COALESCE(s.correct_count, 0) as user_correct,
+        COALESCE(s.wrong_count, 0) as user_wrong,
+        COALESCE(s.mastery, 0) as user_mastery,
+        COALESCE(s.is_bookmarked, 0) as user_bookmarked,
+        COALESCE(s.in_wrong_book, 0) as user_in_wrong_book,
+        COALESCE(s.consecutive_correct, 0) as user_consecutive_correct
+      FROM questions q
+      LEFT JOIN user_question_stats s ON s.question_id = q.id AND s.user_id = ?
+      WHERE q.id = ?
+    `)
+    .get(user.id, id) as Record<string, unknown>;
+
+  return c.json({ question: enrichQuestionRows([row])[0] });
+});
+
+app.delete('/api/questions/:id', requireAuth, (c) => {
+  const user = c.get('user');
+  const id = Number(c.req.param('id'));
+  const existing = db.prepare(`SELECT id, created_by FROM questions WHERE id = ?`).get(id) as
+    | { id: number; created_by: number | null }
+    | undefined;
+  if (!existing) return c.json({ error: '题目不存在' }, 404);
+  if (user.role !== 'admin' && existing.created_by !== user.id) {
+    return c.json({ error: '仅管理员或创建者可删除题目' }, 403);
+  }
+  db.prepare(`DELETE FROM questions WHERE id = ?`).run(id);
+  return c.json({ ok: true });
 });
 
 // -------------------- Submit Attempt & Grading --------------------
@@ -448,15 +688,35 @@ app.post('/api/questions/:id/attempt', requireAuth, async (c) => {
   const prev = db
     .prepare(`SELECT * FROM user_question_stats WHERE user_id = ? AND question_id = ?`)
     .get(user.id, question.id) as
-    | { attempts: number; correct_count: number; wrong_count: number; mastery: number }
+    | {
+        attempts: number;
+        correct_count: number;
+        wrong_count: number;
+        mastery: number;
+        is_bookmarked: number;
+        in_wrong_book: number;
+        consecutive_correct: number;
+      }
     | undefined;
 
+  const threshold = Number(user.wrong_clear_threshold ?? 2);
   const prevMastery = prev?.mastery ?? 0;
   let nextMastery = prevMastery;
+  let nextInWrongBook = prev?.in_wrong_book ?? 0;
+  let nextConsecutive = prev?.consecutive_correct ?? 0;
+  let removedFromWrongBook = false;
+
   if (isCorrect) {
     nextMastery = score >= 85 ? Math.min(3, prevMastery + 1) : Math.max(1, prevMastery);
+    nextConsecutive = nextConsecutive + 1;
+    if (nextInWrongBook === 1 && threshold > 0 && nextConsecutive >= threshold) {
+      nextInWrongBook = 0;
+      removedFromWrongBook = true;
+    }
   } else {
     nextMastery = Math.max(0, prevMastery - 1);
+    nextInWrongBook = 1;
+    nextConsecutive = 0;
   }
 
   const nextDays = nextMastery === 3 ? 7 : nextMastery === 2 ? 3 : nextMastery === 1 ? 1 : 0;
@@ -464,22 +724,65 @@ app.post('/api/questions/:id/attempt', requireAuth, async (c) => {
 
   db.prepare(`
     INSERT INTO user_question_stats (
-      user_id, question_id, attempts, correct_count, wrong_count, mastery, next_review_at, last_attempted_at
-    ) VALUES (?, ?, 1, ?, ?, ?, ?, datetime('now'))
+      user_id, question_id, attempts, correct_count, wrong_count, mastery,
+      in_wrong_book, consecutive_correct, next_review_at, last_attempted_at
+    ) VALUES (?, ?, 1, ?, ?, ?, ?, ?, ?, datetime('now'))
     ON CONFLICT(user_id, question_id) DO UPDATE SET
       attempts = attempts + 1,
       correct_count = correct_count + excluded.correct_count,
       wrong_count = wrong_count + excluded.wrong_count,
       mastery = excluded.mastery,
+      in_wrong_book = excluded.in_wrong_book,
+      consecutive_correct = excluded.consecutive_correct,
       next_review_at = excluded.next_review_at,
       last_attempted_at = datetime('now')
-  `).run(user.id, question.id, isCorrect ? 1 : 0, isCorrect ? 0 : 1, nextMastery, nextReviewAt);
+  `).run(
+    user.id,
+    question.id,
+    isCorrect ? 1 : 0,
+    isCorrect ? 0 : 1,
+    nextMastery,
+    nextInWrongBook,
+    nextConsecutive,
+    nextReviewAt,
+  );
+
+  const freshUser = db
+    .prepare(`SELECT attempts, correct_count, wrong_count, mastery, is_bookmarked, in_wrong_book, consecutive_correct FROM user_question_stats WHERE user_id = ? AND question_id = ?`)
+    .get(user.id, question.id) as {
+    attempts: number;
+    correct_count: number;
+    wrong_count: number;
+    mastery: number;
+    is_bookmarked: number;
+    in_wrong_book: number;
+    consecutive_correct: number;
+  };
+  const globalStats = getGlobalStatsMap([question.id]).get(question.id) || {
+    attempts: 0,
+    correct: 0,
+    wrong: 0,
+    accuracy: null,
+  };
 
   return c.json({
     isCorrect,
     score,
     blankResults,
     mastery: nextMastery,
+    removedFromWrongBook,
+    wrongClearThreshold: threshold,
+    userStats: {
+      attempts: Number(freshUser.attempts || 0),
+      correct: Number(freshUser.correct_count || 0),
+      wrong: Number(freshUser.wrong_count || 0),
+      accuracy: calcAccuracy(Number(freshUser.correct_count || 0), Number(freshUser.attempts || 0)),
+      mastery: Number(freshUser.mastery || 0),
+      bookmarked: Number(freshUser.is_bookmarked || 0) === 1,
+      inWrongBook: Number(freshUser.in_wrong_book || 0) === 1,
+      consecutiveCorrect: Number(freshUser.consecutive_correct || 0),
+    },
+    globalStats,
   });
 });
 
@@ -580,6 +883,98 @@ app.get('/api/knowledge', requireAuth, (c) => {
   return c.json({ items: rows.map(mapKnowledgeRow) });
 });
 
+app.post('/api/knowledge', requireAuth, async (c) => {
+  const user = c.get('user');
+  const body = (await c.req.json().catch(() => ({}))) as Record<string, unknown>;
+  const title = String(body.title || '').trim();
+  const summary = String(body.summary || '').trim();
+  if (!title || !summary) return c.json({ error: '考点标题和内容总结不能为空' }, 400);
+
+  const seedKey = `kp_usr_${crypto.randomBytes(8).toString('hex')}`;
+  const keyTerms = Array.isArray(body.key_terms)
+    ? body.key_terms.map((x) => String(x).trim()).filter(Boolean)
+    : [];
+  const weight = user.role === 'admin' ? Math.max(0, Math.round(Number(body.weight || 0))) : 0;
+
+  const res = db
+    .prepare(`
+      INSERT INTO knowledge_points (
+        seed_key, chapter, section, parent_topic, title, node_type, summary, key_terms_json,
+        mnemonics, pitfalls, exam_history, importance, weight, source_book, page_ref, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'))
+    `)
+    .run(
+      seedKey,
+      String(body.chapter || '导论').trim() || '导论',
+      String(body.section || '').trim(),
+      String(body.parent_topic || '').trim(),
+      title,
+      body.node_type === 'branch' ? 'branch' : 'leaf',
+      summary,
+      JSON.stringify(keyTerms),
+      String(body.mnemonics || '').trim(),
+      String(body.pitfalls || '').trim(),
+      String(body.exam_history || '').trim(),
+      Math.max(1, Math.min(3, Math.round(Number(body.importance || 2)))),
+      weight,
+      String(body.source_book || '用户补充').trim(),
+      String(body.page_ref || '').trim(),
+    );
+
+  const row = db.prepare(`SELECT * FROM knowledge_points WHERE id = ?`).get(Number(res.lastInsertRowid)) as Record<string, unknown>;
+  return c.json({ item: mapKnowledgeRow(row) }, 201);
+});
+
+app.put('/api/knowledge/:id', requireAuth, async (c) => {
+  const user = c.get('user');
+  const id = Number(c.req.param('id'));
+  const existing = db.prepare(`SELECT id FROM knowledge_points WHERE id = ?`).get(id);
+  if (!existing) return c.json({ error: '知识点不存在' }, 404);
+
+  const body = (await c.req.json().catch(() => ({}))) as Record<string, unknown>;
+  const title = String(body.title || '').trim();
+  const summary = String(body.summary || '').trim();
+  if (!title || !summary) return c.json({ error: '考点标题和内容总结不能为空' }, 400);
+
+  const keyTerms = Array.isArray(body.key_terms)
+    ? body.key_terms.map((x) => String(x).trim()).filter(Boolean)
+    : [];
+  const weight =
+    user.role === 'admin' && body.weight !== undefined ? Math.max(0, Math.round(Number(body.weight || 0))) : null;
+
+  db.prepare(`
+    UPDATE knowledge_points SET
+      chapter = ?, section = ?, parent_topic = ?, title = ?, node_type = ?,
+      summary = ?, key_terms_json = ?, mnemonics = ?, pitfalls = ?, exam_history = ?,
+      importance = ?, weight = COALESCE(?, weight), page_ref = ?, updated_at = datetime('now')
+    WHERE id = ?
+  `).run(
+    String(body.chapter || '导论').trim() || '导论',
+    String(body.section || '').trim(),
+    String(body.parent_topic || '').trim(),
+    title,
+    body.node_type === 'branch' ? 'branch' : 'leaf',
+    summary,
+    JSON.stringify(keyTerms),
+    String(body.mnemonics || '').trim(),
+    String(body.pitfalls || '').trim(),
+    String(body.exam_history || '').trim(),
+    Math.max(1, Math.min(3, Math.round(Number(body.importance || 2)))),
+    weight,
+    String(body.page_ref || '').trim(),
+    id,
+  );
+
+  const row = db.prepare(`SELECT * FROM knowledge_points WHERE id = ?`).get(id) as Record<string, unknown>;
+  return c.json({ item: mapKnowledgeRow(row) });
+});
+
+app.delete('/api/knowledge/:id', requireAdmin, (c) => {
+  const id = Number(c.req.param('id'));
+  db.prepare(`DELETE FROM knowledge_points WHERE id = ?`).run(id);
+  return c.json({ ok: true });
+});
+
 // -------------------- Stats & Review --------------------
 app.get('/api/stats', requireAuth, (c) => {
   const user = c.get('user');
@@ -599,7 +994,7 @@ app.get('/api/stats', requireAuth, (c) => {
       SELECT
         COUNT(*) as touched,
         SUM(CASE WHEN mastery >= 2 THEN 1 ELSE 0 END) as mastered,
-        SUM(CASE WHEN wrong_count > 0 THEN 1 ELSE 0 END) as wrong_total,
+        SUM(CASE WHEN in_wrong_book = 1 THEN 1 ELSE 0 END) as wrong_total,
         SUM(CASE WHEN is_bookmarked = 1 THEN 1 ELSE 0 END) as bookmarked_total
       FROM user_question_stats
       WHERE user_id = ?
@@ -617,7 +1012,7 @@ app.get('/api/stats', requireAuth, (c) => {
         COUNT(q.id) as total,
         SUM(CASE WHEN COALESCE(s.attempts, 0) > 0 THEN 1 ELSE 0 END) as practiced,
         SUM(CASE WHEN COALESCE(s.mastery, 0) >= 2 THEN 1 ELSE 0 END) as mastered,
-        SUM(CASE WHEN COALESCE(s.wrong_count, 0) > 0 THEN 1 ELSE 0 END) as wrong
+        SUM(CASE WHEN COALESCE(s.in_wrong_book, 0) = 1 THEN 1 ELSE 0 END) as wrong
       FROM questions q
       LEFT JOIN user_question_stats s ON s.question_id = q.id AND s.user_id = ?
       GROUP BY q.chapter

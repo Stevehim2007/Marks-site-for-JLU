@@ -1,14 +1,24 @@
 import React, { useEffect, useState } from 'react';
-import { Award, Bookmark, CheckCircle2, Flame, Play, Search, XCircle } from 'lucide-react';
-import { api } from '../api';
-import type { ChapterMeta, QuestionItem, StatsResponse } from '../types';
+import { Award, Bookmark, CheckCircle2, Flame, Pencil, Play, Plus, Search, Settings2, XCircle } from 'lucide-react';
+import { api, ApiError } from '../api';
+import type { ChapterMeta, QuestionItem, StatsResponse, User } from '../types';
+import { QuestionEditorModal } from './QuestionEditorModal';
 
 interface Props {
+  user: User;
   chapters: ChapterMeta[];
   onStartFilteredPractice: (opts: { chapter?: string; priority?: string }) => void;
+  onUserThresholdChange: (threshold: number) => void;
+  onMetaRefresh?: () => void;
 }
 
-export const StatsView: React.FC<Props> = ({ chapters, onStartFilteredPractice }) => {
+export const StatsView: React.FC<Props> = ({
+  user,
+  chapters,
+  onStartFilteredPractice,
+  onUserThresholdChange,
+  onMetaRefresh,
+}) => {
   const [stats, setStats] = useState<StatsResponse | null>(null);
   const [bankFilter, setBankFilter] = useState<'wrong' | 'bookmarked' | 'all' | 'ai'>('wrong');
   const [bankChapter, setBankChapter] = useState('all');
@@ -17,29 +27,71 @@ export const StatsView: React.FC<Props> = ({ chapters, onStartFilteredPractice }
   const [bankTotal, setBankTotal] = useState(0);
   const [loadingBank, setLoadingBank] = useState(false);
 
-  useEffect(() => {
-    void api<StatsResponse>('/api/stats').then(setStats);
-  }, []);
+  const [thresholdInput, setThresholdInput] = useState<number>(user.wrong_clear_threshold ?? 2);
+  const [prefMsg, setPrefMsg] = useState('');
+  const [savingPref, setSavingPref] = useState(false);
+
+  const [editorTarget, setEditorTarget] = useState<{ open: boolean; item: QuestionItem | null }>({
+    open: false,
+    item: null,
+  });
 
   useEffect(() => {
-    const t = setTimeout(async () => {
-      setLoadingBank(true);
-      try {
-        const qs = new URLSearchParams({
-          filter: bankFilter,
-          chapter: bankChapter,
-          pageSize: '30',
-        });
-        if (bankKeyword.trim()) qs.set('q', bankKeyword.trim());
-        const res = await api<{ total: number; items: QuestionItem[] }>(`/api/questions?${qs.toString()}`);
-        setBankItems(res.items);
-        setBankTotal(res.total);
-      } finally {
-        setLoadingBank(false);
-      }
-    }, 150);
+    setThresholdInput(user.wrong_clear_threshold ?? 2);
+  }, [user.wrong_clear_threshold]);
+
+  function reloadStats() {
+    void api<StatsResponse>('/api/stats').then(setStats);
+  }
+
+  useEffect(() => {
+    reloadStats();
+  }, []);
+
+  async function reloadBank() {
+    setLoadingBank(true);
+    try {
+      const qs = new URLSearchParams({
+        filter: bankFilter,
+        chapter: bankChapter,
+        pageSize: '30',
+      });
+      if (bankKeyword.trim()) qs.set('q', bankKeyword.trim());
+      const res = await api<{ total: number; items: QuestionItem[] }>(`/api/questions?${qs.toString()}`);
+      setBankItems(res.items);
+      setBankTotal(res.total);
+    } finally {
+      setLoadingBank(false);
+    }
+  }
+
+  useEffect(() => {
+    const t = setTimeout(() => void reloadBank(), 150);
     return () => clearTimeout(t);
   }, [bankFilter, bankChapter, bankKeyword]);
+
+  async function saveThreshold() {
+    setSavingPref(true);
+    setPrefMsg('');
+    try {
+      const res = await api<{ wrongClearThreshold: number; clearedCount: number }>('/api/user/preferences', {
+        method: 'PUT',
+        body: JSON.stringify({ wrongClearThreshold: thresholdInput }),
+      });
+      onUserThresholdChange(res.wrongClearThreshold);
+      setPrefMsg(
+        res.clearedCount > 0
+          ? `已保存！另有 ${res.clearedCount} 道满足条件的错题已自动移出错题本`
+          : '错题本移出规则已保存',
+      );
+      reloadStats();
+      void reloadBank();
+    } catch (err) {
+      setPrefMsg(err instanceof ApiError ? err.message : '保存失败');
+    } finally {
+      setSavingPref(false);
+    }
+  }
 
   return (
     <div className="space-y-6">
@@ -146,6 +198,40 @@ export const StatsView: React.FC<Props> = ({ chapters, onStartFilteredPractice }
         </div>
       )}
 
+      {/* Wrong Book Auto-Clear Setting */}
+      <div className="bg-white rounded-2xl border border-stone-200/80 p-4 sm:p-5 shadow-xs flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-start gap-2.5">
+          <Settings2 className="w-5 h-5 text-red-700 shrink-0 mt-0.5" />
+          <div>
+            <div className="text-sm font-bold text-stone-900">错题本自动移出规则</div>
+            <p className="text-xs text-stone-500 mt-0.5">
+              错题经过连续重刷答对指定次数后自动移出错题本（设为 0 表示永不自动移出）。
+            </p>
+            {prefMsg && <p className="text-xs text-emerald-700 font-medium mt-1">{prefMsg}</p>}
+          </div>
+        </div>
+        <div className="flex items-center gap-2">
+          <span className="text-xs text-stone-600">连续答对</span>
+          <input
+            type="number"
+            min={0}
+            max={20}
+            value={thresholdInput}
+            onChange={(e) => setThresholdInput(Math.max(0, Math.min(20, Number(e.target.value) || 0)))}
+            className="w-16 rounded-xl border border-stone-300 px-2.5 py-1.5 text-sm text-center font-mono outline-none focus:border-red-700"
+          />
+          <span className="text-xs text-stone-600">次移出</span>
+          <button
+            type="button"
+            disabled={savingPref}
+            onClick={() => void saveThreshold()}
+            className="px-3.5 py-1.5 rounded-xl bg-red-800 hover:bg-red-900 disabled:opacity-60 text-white text-xs font-medium cursor-pointer"
+          >
+            {savingPref ? '保存中...' : '保存设置'}
+          </button>
+        </div>
+      </div>
+
       {/* Question Bank Browser (Wrong / Bookmarked / All / AI) */}
       <div className="bg-white rounded-2xl border border-stone-200/80 p-5 shadow-xs space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -170,7 +256,17 @@ export const StatsView: React.FC<Props> = ({ chapters, onStartFilteredPractice }
               </button>
             ))}
           </div>
-          <span className="text-xs text-stone-500">共 {bankTotal} 题</span>
+          <div className="flex items-center gap-2.5">
+            <span className="text-xs text-stone-500">共 {bankTotal} 题</span>
+            <button
+              type="button"
+              onClick={() => setEditorTarget({ open: true, item: null })}
+              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-red-800 hover:bg-red-900 text-white text-xs font-medium cursor-pointer"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              新增题目
+            </button>
+          </div>
         </div>
 
         <div className="grid sm:grid-cols-3 gap-3">
@@ -206,39 +302,84 @@ export const StatsView: React.FC<Props> = ({ chapters, onStartFilteredPractice }
           <div className="divide-y divide-stone-100">
             {bankItems.map((q) => (
               <div key={q.id} className="py-3.5 space-y-1.5">
-                <div className="flex flex-wrap items-center gap-2 text-xs">
-                  <span
-                    className={`px-2 py-0.5 rounded-md font-medium ${
-                      q.type === 'cloze' ? 'bg-red-100 text-red-800' : 'bg-indigo-100 text-indigo-800'
-                    }`}
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span
+                      className={`px-2 py-0.5 rounded-md font-medium ${
+                        q.type === 'cloze' ? 'bg-red-100 text-red-800' : 'bg-indigo-100 text-indigo-800'
+                      }`}
+                    >
+                      {q.type === 'cloze' ? '填空' : '默写'}
+                    </span>
+                    <span className="text-stone-500">{q.chapter}</span>
+                    {q.importance >= 3 && (
+                      <span className="inline-flex items-center gap-0.5 text-amber-700 font-medium">
+                        <Flame className="w-3 h-3" /> 高频
+                      </span>
+                    )}
+                    {(q.weight ?? 0) > 0 && (
+                      <span className="px-1.5 py-0.5 rounded bg-rose-100 text-rose-900 font-semibold">
+                        权重 +{q.weight}
+                      </span>
+                    )}
+                    {q.userStats?.inWrongBook && (user.wrong_clear_threshold ?? 2) > 0 && (
+                      <span className="px-1.5 py-0.5 rounded bg-rose-50 text-rose-800">
+                        已连对 {q.userStats.consecutiveCorrect ?? 0}/{user.wrong_clear_threshold ?? 2}
+                      </span>
+                    )}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setEditorTarget({ open: true, item: q })}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-stone-200 hover:border-red-300 hover:bg-red-50/50 text-stone-600 hover:text-red-800 text-xs cursor-pointer"
                   >
-                    {q.type === 'cloze' ? '填空' : '默写'}
-                  </span>
-                  <span className="text-stone-500">{q.chapter}</span>
-                  {q.importance >= 3 && (
-                    <span className="inline-flex items-center gap-0.5 text-amber-700 font-medium">
-                      <Flame className="w-3 h-3" /> 高频
-                    </span>
-                  )}
-                  {(q.weight ?? 0) > 0 && (
-                    <span className="px-1.5 py-0.5 rounded bg-rose-100 text-rose-900 font-semibold">
-                      权重 +{q.weight}
-                    </span>
-                  )}
-                  {q.userStats && q.userStats.wrong > 0 && (
-                    <span className="text-red-700">错 {q.userStats.wrong} 次</span>
-                  )}
+                    <Pencil className="w-3 h-3" />
+                    编辑
+                  </button>
                 </div>
                 <div className="text-sm font-medium text-stone-900">{q.prompt}</div>
                 <div className="text-xs text-stone-600 bg-stone-50 rounded-lg px-3 py-2 leading-relaxed">
                   <strong>答案：</strong>
                   {q.type === 'cloze' ? q.blanks.join(' / ') : q.answer_points.join('；') || q.full_answer}
                 </div>
+                <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-stone-500 pt-0.5">
+                  <span>
+                    我的：刷 {q.userStats?.attempts ?? 0} 次 · 错 {q.userStats?.wrong ?? 0} 次 · 正确率{' '}
+                    {q.userStats && q.userStats.attempts > 0
+                      ? `${q.userStats.accuracy ?? Math.round((q.userStats.correct / q.userStats.attempts) * 100)}%`
+                      : '暂无'}
+                  </span>
+                  <span>
+                    所有用户：刷 {q.globalStats?.attempts ?? 0} 次 · 错 {q.globalStats?.wrong ?? 0} 次 · 正确率{' '}
+                    {q.globalStats && q.globalStats.attempts > 0 && q.globalStats.accuracy !== null
+                      ? `${q.globalStats.accuracy}%`
+                      : '暂无'}
+                  </span>
+                </div>
               </div>
             ))}
           </div>
         )}
       </div>
+      {editorTarget.open && (
+        <QuestionEditorModal
+          initial={editorTarget.item}
+          chapters={chapters}
+          isAdmin={user.role === 'admin'}
+          onClose={() => setEditorTarget({ open: false, item: null })}
+          onSaved={() => {
+            setEditorTarget({ open: false, item: null });
+            void reloadBank();
+            reloadStats();
+            onMetaRefresh?.();
+          }}
+          onDeleted={() => {
+            void reloadBank();
+            reloadStats();
+            onMetaRefresh?.();
+          }}
+        />
+      )}
     </div>
   );
 };

@@ -9,6 +9,7 @@ export interface AuthUser {
   display_name: string;
   role: 'admin' | 'user';
   invite_code_used: string | null;
+  wrong_clear_threshold: number;
   created_at: string;
 }
 
@@ -53,7 +54,7 @@ export function getUserFromContext(c: Context): AuthUser | null {
   if (!token) return null;
 
   const row = db.prepare(`
-    SELECT u.id, u.username, u.display_name, u.role, u.invite_code_used, u.created_at, s.expires_at
+    SELECT u.id, u.username, u.display_name, u.role, u.invite_code_used, u.wrong_clear_threshold, u.created_at, s.expires_at
     FROM sessions s
     JOIN users u ON u.id = s.user_id
     WHERE s.token = ?
@@ -72,6 +73,7 @@ export function getUserFromContext(c: Context): AuthUser | null {
     display_name: row.display_name,
     role: row.role === 'admin' ? 'admin' : 'user',
     invite_code_used: row.invite_code_used,
+    wrong_clear_threshold: Number(row.wrong_clear_threshold ?? 2),
     created_at: row.created_at,
   };
 }

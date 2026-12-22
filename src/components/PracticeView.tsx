@@ -8,17 +8,45 @@ import {
   Flame,
   Lightbulb,
   Loader2,
+  Pencil,
   PlusCircle,
   RefreshCw,
   RotateCcw,
   Shuffle,
   Sparkles,
+  User as UserIcon,
+  Users,
   XCircle,
 } from 'lucide-react';
 import { api, ApiError } from '../api';
-import type { AiGradeResult, ChapterMeta, QuestionItem } from '../types';
+import type { AiGradeResult, ChapterMeta, QuestionGlobalStats, QuestionItem, QuestionUserStats, User } from '../types';
+import { QuestionEditorModal } from './QuestionEditorModal';
+
+const PREFS_STORAGE_KEY = 'jlu_marx_practice_prefs_v1';
+
+function loadSavedPracticePrefs(): {
+  sourceMode: 'bank' | 'ai';
+  chapter: string;
+  qType: 'all' | 'cloze' | 'recitation';
+  priority: string;
+} {
+  try {
+    const raw = localStorage.getItem(PREFS_STORAGE_KEY);
+    if (!raw) return { sourceMode: 'bank', chapter: 'all', qType: 'all', priority: 'smart' };
+    const p = JSON.parse(raw) as Record<string, string>;
+    return {
+      sourceMode: p.sourceMode === 'ai' ? 'ai' : 'bank',
+      chapter: typeof p.chapter === 'string' && p.chapter ? p.chapter : 'all',
+      qType: p.qType === 'cloze' || p.qType === 'recitation' ? p.qType : 'all',
+      priority: typeof p.priority === 'string' && p.priority ? p.priority : 'smart',
+    };
+  } catch {
+    return { sourceMode: 'bank', chapter: 'all', qType: 'all', priority: 'smart' };
+  }
+}
 
 interface Props {
+  user: User;
   chapters: ChapterMeta[];
   initialFilter?: {
     mode?: 'bank' | 'ai';
@@ -32,15 +60,17 @@ interface Props {
 }
 
 export const PracticeView: React.FC<Props> = ({
+  user,
   chapters,
   initialFilter,
   onClearInitialFilter,
   onMetaRefresh,
 }) => {
-  const [sourceMode, setSourceMode] = useState<'bank' | 'ai'>('bank');
-  const [chapter, setChapter] = useState('all');
-  const [qType, setQType] = useState<'all' | 'cloze' | 'recitation'>('all');
-  const [priority, setPriority] = useState('smart');
+  const initialPrefs = useRef(loadSavedPracticePrefs());
+  const [sourceMode, setSourceMode] = useState<'bank' | 'ai'>(initialPrefs.current.sourceMode);
+  const [chapter, setChapter] = useState(initialPrefs.current.chapter);
+  const [qType, setQType] = useState<'all' | 'cloze' | 'recitation'>(initialPrefs.current.qType);
+  const [priority, setPriority] = useState(initialPrefs.current.priority);
   const [customFocus, setCustomFocus] = useState('');
   const [targetKnowledge, setTargetKnowledge] = useState<{ id: number; title: string } | null>(null);
 
@@ -51,6 +81,8 @@ export const PracticeView: React.FC<Props> = ({
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [editing, setEditing] = useState(false);
+  const [wrongRemovedNotice, setWrongRemovedNotice] = useState('');
 
   // Cloze state
   const [blankInputs, setBlankInputs] = useState<string[]>([]);
@@ -102,10 +134,22 @@ export const PracticeView: React.FC<Props> = ({
     }
   }, [initialFilter]);
 
+  // Persist filter preferences across reloads
+  useEffect(() => {
+    try {
+      localStorage.setItem(
+        PREFS_STORAGE_KEY,
+        JSON.stringify({ sourceMode, chapter, qType, priority }),
+      );
+    } catch {
+      // ignore storage errors
+    }
+  }, [sourceMode, chapter, qType, priority]);
+
   // Initial load on first mount
   useEffect(() => {
-    if (!question && !initialFilter) {
-      void fetchBankQuestion({ chapter: 'all', type: 'all', priority: 'smart', resetSeen: true });
+    if (!question && !initialFilter && sourceMode === 'bank') {
+      void fetchBankQuestion({ chapter, type: qType, priority, resetSeen: true });
     }
   }, []);
 
@@ -120,6 +164,7 @@ export const PracticeView: React.FC<Props> = ({
     setAiGrade(null);
     setAiGradeError('');
     setSavedAiId(null);
+    setWrongRemovedNotice('');
     if (q?.type === 'cloze') {
       setTimeout(() => blankRefs.current[0]?.focus(), 50);
     }
@@ -226,14 +271,33 @@ export const PracticeView: React.FC<Props> = ({
     if (!question || clozeResult) return;
     if (question.id) {
       try {
-        const res = await api<{ isCorrect: boolean; score: number; blankResults: boolean[] }>(
-          `/api/questions/${question.id}/attempt`,
-          {
-            method: 'POST',
-            body: JSON.stringify({ answers: blankInputs }),
-          },
-        );
+        const res = await api<{
+          isCorrect: boolean;
+          score: number;
+          blankResults: boolean[];
+          removedFromWrongBook?: boolean;
+          wrongClearThreshold?: number;
+          userStats?: QuestionUserStats;
+          globalStats?: QuestionGlobalStats;
+        }>(`/api/questions/${question.id}/attempt`, {
+          method: 'POST',
+          body: JSON.stringify({ answers: blankInputs }),
+        });
         setClozeResult(res);
+        if (res.removedFromWrongBook) {
+          setWrongRemovedNotice(`已连续重刷答对 ${res.wrongClearThreshold ?? user.wrong_clear_threshold ?? 2} 次，本题已自动移出错题本！`);
+        }
+        if (res.userStats || res.globalStats) {
+          setQuestion((prev) =>
+            prev
+              ? {
+                  ...prev,
+                  userStats: res.userStats ?? prev.userStats,
+                  globalStats: res.globalStats ?? prev.globalStats,
+                }
+              : null,
+          );
+        }
       } catch (err) {
         setError(err instanceof ApiError ? err.message : '提交判分失败');
       }
@@ -261,7 +325,12 @@ export const PracticeView: React.FC<Props> = ({
     setRecitationSubmitted(true);
     if (!question.id) return;
     try {
-      await api(`/api/questions/${question.id}/attempt`, {
+      const res = await api<{
+        removedFromWrongBook?: boolean;
+        wrongClearThreshold?: number;
+        userStats?: QuestionUserStats;
+        globalStats?: QuestionGlobalStats;
+      }>(`/api/questions/${question.id}/attempt`, {
         method: 'POST',
         body: JSON.stringify({
           recitationText,
@@ -270,6 +339,20 @@ export const PracticeView: React.FC<Props> = ({
           aiFeedback: aiResult?.feedback,
         }),
       });
+      if (res.removedFromWrongBook) {
+        setWrongRemovedNotice(`已连续重刷答对 ${res.wrongClearThreshold ?? user.wrong_clear_threshold ?? 2} 次，本题已自动移出错题本！`);
+      }
+      if (res.userStats || res.globalStats) {
+        setQuestion((prev) =>
+          prev
+            ? {
+                ...prev,
+                userStats: res.userStats ?? prev.userStats,
+                globalStats: res.globalStats ?? prev.globalStats,
+              }
+            : null,
+        );
+      }
     } catch {
       // ignore non-blocking stat error
     }
@@ -621,18 +704,29 @@ export const PracticeView: React.FC<Props> = ({
                 </button>
               )}
               {question.id && (
-                <button
-                  type="button"
-                  onClick={toggleBookmark}
-                  className={`p-1.5 rounded-lg border transition cursor-pointer ${
-                    question.userStats?.bookmarked
-                      ? 'bg-amber-50 border-amber-300 text-amber-600'
-                      : 'border-stone-200 text-stone-400 hover:text-stone-700'
-                  }`}
-                  title={question.userStats?.bookmarked ? '取消收藏' : '加入收藏'}
-                >
-                  <Bookmark className="w-4 h-4 fill-current" />
-                </button>
+                <>
+                  <button
+                    type="button"
+                    onClick={() => setEditing(true)}
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-stone-200 hover:border-red-300 hover:bg-red-50/60 text-stone-600 hover:text-red-800 text-xs font-medium transition cursor-pointer"
+                    title="编辑本题内容与答案"
+                  >
+                    <Pencil className="w-3.5 h-3.5" />
+                    编辑本题
+                  </button>
+                  <button
+                    type="button"
+                    onClick={toggleBookmark}
+                    className={`p-1.5 rounded-lg border transition cursor-pointer ${
+                      question.userStats?.bookmarked
+                        ? 'bg-amber-50 border-amber-300 text-amber-600'
+                        : 'border-stone-200 text-stone-400 hover:text-stone-700'
+                    }`}
+                    title={question.userStats?.bookmarked ? '取消收藏' : '加入收藏'}
+                  >
+                    <Bookmark className="w-4 h-4 fill-current" />
+                  </button>
+                </>
               )}
             </div>
           </div>
@@ -921,6 +1015,52 @@ export const PracticeView: React.FC<Props> = ({
               </div>
             )}
           </div>
+
+          {wrongRemovedNotice && (
+            <div className="mx-5 sm:mx-7 mb-4 rounded-xl bg-emerald-50 border border-emerald-200 px-4 py-2.5 text-xs font-medium text-emerald-800 flex items-center gap-2">
+              <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+              {wrongRemovedNotice}
+            </div>
+          )}
+
+          {/* Per-Question Personal & Global Stats Footer */}
+          {question.id && (
+            <div className="px-5 sm:px-7 py-3 bg-stone-50/90 border-t border-stone-200/70 flex flex-wrap items-center justify-between gap-2 text-xs text-stone-600">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="inline-flex items-center gap-1 font-medium text-stone-700">
+                  <UserIcon className="w-3.5 h-3.5 text-red-700" />
+                  我的：
+                </span>
+                <span>
+                  刷了 <strong>{question.userStats?.attempts ?? 0}</strong> 次 · 错了{' '}
+                  <strong className="text-red-700">{question.userStats?.wrong ?? 0}</strong> 次 · 正确率{' '}
+                  <strong className="text-emerald-700">
+                    {question.userStats && question.userStats.attempts > 0
+                      ? `${question.userStats.accuracy ?? Math.round((question.userStats.correct / question.userStats.attempts) * 100)}%`
+                      : '暂无'}
+                  </strong>
+                </span>
+                {question.userStats?.inWrongBook && (user.wrong_clear_threshold ?? 2) > 0 && (
+                  <span className="px-2 py-0.5 rounded-full bg-rose-100 text-rose-800 font-medium">
+                    错题本中（已连对 {question.userStats.consecutiveCorrect ?? 0}/{user.wrong_clear_threshold ?? 2} 次）
+                  </span>
+                )}
+              </div>
+
+              <div className="flex items-center gap-1.5 text-stone-500">
+                <Users className="w-3.5 h-3.5 text-stone-400" />
+                <span>
+                  所有用户：刷了 <strong className="text-stone-700">{question.globalStats?.attempts ?? 0}</strong> 次 · 错了{' '}
+                  <strong className="text-stone-700">{question.globalStats?.wrong ?? 0}</strong> 次 · 正确率{' '}
+                  <strong className="text-stone-700">
+                    {question.globalStats && question.globalStats.attempts > 0 && question.globalStats.accuracy !== null
+                      ? `${question.globalStats.accuracy}%`
+                      : '暂无'}
+                  </strong>
+                </span>
+              </div>
+            </div>
+          )}
         </div>
       ) : (
         <div className="bg-white rounded-2xl border border-stone-200/80 p-12 text-center text-stone-500 text-sm">
@@ -928,6 +1068,25 @@ export const PracticeView: React.FC<Props> = ({
             ? '点击上方「让 AI 现场出题」按钮，AI 将直接基于持久化的双教材知识库为您生成新鲜填空/默写题。'
             : '暂无匹配题目，请调整上方筛选条件。'}
         </div>
+      )}
+
+      {editing && question && (
+        <QuestionEditorModal
+          initial={question}
+          chapters={chapters}
+          isAdmin={user.role === 'admin'}
+          onClose={() => setEditing(false)}
+          onSaved={(updated) => {
+            setEditing(false);
+            resetCardState(updated);
+            onMetaRefresh?.();
+          }}
+          onDeleted={() => {
+            setEditing(false);
+            onMetaRefresh?.();
+            handleNext();
+          }}
+        />
       )}
     </div>
   );

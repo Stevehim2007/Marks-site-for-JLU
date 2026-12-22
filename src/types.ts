@@ -4,6 +4,7 @@ export interface User {
   display_name: string;
   role: 'admin' | 'user';
   invite_code_used: string | null;
+  wrong_clear_threshold?: number;
   created_at: string;
 }
 
@@ -30,8 +31,18 @@ export interface QuestionUserStats {
   attempts: number;
   correct: number;
   wrong: number;
+  accuracy?: number | null;
   mastery: number;
   bookmarked: boolean;
+  inWrongBook?: boolean;
+  consecutiveCorrect?: number;
+}
+
+export interface QuestionGlobalStats {
+  attempts: number;
+  correct: number;
+  wrong: number;
+  accuracy: number | null;
 }
 
 export interface QuestionItem {
@@ -53,6 +64,7 @@ export interface QuestionItem {
   source_book: string;
   page_ref: string;
   userStats?: QuestionUserStats;
+  globalStats?: QuestionGlobalStats;
 }
 
 export interface KnowledgeItem {

@@ -210,25 +210,37 @@ export function initSchema(): void {
     );
   `);
 
+  ensureColumn('users', 'wrong_clear_threshold', 'INTEGER NOT NULL DEFAULT 2');
+  const addedWrongBook = ensureColumn('user_question_stats', 'in_wrong_book', 'INTEGER NOT NULL DEFAULT 0');
+  ensureColumn('user_question_stats', 'consecutive_correct', 'INTEGER NOT NULL DEFAULT 0');
+  if (addedWrongBook) {
+    db.exec(`UPDATE user_question_stats SET in_wrong_book = 1 WHERE wrong_count > 0`);
+  }
   ensureColumn('knowledge_points', 'parent_topic', "TEXT NOT NULL DEFAULT ''");
   ensureColumn('knowledge_points', 'node_type', "TEXT NOT NULL DEFAULT 'leaf'");
   ensureColumn('knowledge_points', 'weight', 'INTEGER NOT NULL DEFAULT 0');
   ensureColumn('knowledge_points', 'exam_hits', 'INTEGER NOT NULL DEFAULT 0');
+  ensureColumn('knowledge_points', 'updated_at', "TEXT NOT NULL DEFAULT ''");
   ensureColumn('questions', 'weight', 'INTEGER NOT NULL DEFAULT 0');
   ensureColumn('questions', 'exam_hits', 'INTEGER NOT NULL DEFAULT 0');
+  ensureColumn('questions', 'updated_at', "TEXT NOT NULL DEFAULT ''");
   db.exec(`
     CREATE INDEX IF NOT EXISTS idx_kp_weight ON knowledge_points(weight DESC);
     CREATE INDEX IF NOT EXISTS idx_q_weight ON questions(weight DESC);
+    CREATE INDEX IF NOT EXISTS idx_uqs_question ON user_question_stats(question_id);
+    CREATE INDEX IF NOT EXISTS idx_uqs_user_wrongbook ON user_question_stats(user_id, in_wrong_book);
   `);
 
   bootstrapAdminAndInvite();
 }
 
-function ensureColumn(table: string, col: string, ddl: string): void {
+function ensureColumn(table: string, col: string, ddl: string): boolean {
   const cols = db.prepare(`PRAGMA table_info(${table})`).all() as Array<{ name: string }>;
   if (!cols.some((c) => c.name === col)) {
     db.exec(`ALTER TABLE ${table} ADD COLUMN ${col} ${ddl}`);
+    return true;
   }
+  return false;
 }
 
 function bootstrapAdminAndInvite(): void {

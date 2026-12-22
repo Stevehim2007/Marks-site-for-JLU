@@ -1,20 +1,27 @@
 import React, { useEffect, useState } from 'react';
-import { AlertTriangle, BookOpen, Flame, Lightbulb, Search, Sparkles } from 'lucide-react';
+import { AlertTriangle, BookOpen, Flame, Lightbulb, Pencil, Plus, Search, Sparkles } from 'lucide-react';
 import { api } from '../api';
-import type { ChapterMeta, KnowledgeItem } from '../types';
+import type { ChapterMeta, KnowledgeItem, User } from '../types';
+import { KnowledgeEditorModal } from './KnowledgeEditorModal';
 
 interface Props {
+  user: User;
   chapters: ChapterMeta[];
   onPracticeKnowledgeWithAi: (kp: KnowledgeItem) => void;
+  onMetaRefresh?: () => void;
 }
 
-export const KnowledgeView: React.FC<Props> = ({ chapters, onPracticeKnowledgeWithAi }) => {
+export const KnowledgeView: React.FC<Props> = ({ user, chapters, onPracticeKnowledgeWithAi, onMetaRefresh }) => {
   const [chapter, setChapter] = useState('all');
   const [book, setBook] = useState('all');
   const [onlyHigh, setOnlyHigh] = useState(false);
   const [keyword, setKeyword] = useState('');
   const [items, setItems] = useState<KnowledgeItem[]>([]);
   const [loading, setLoading] = useState(false);
+  const [editorTarget, setEditorTarget] = useState<{ open: boolean; item: KnowledgeItem | null }>({
+    open: false,
+    item: null,
+  });
 
   async function load() {
     setLoading(true);
@@ -44,9 +51,19 @@ export const KnowledgeView: React.FC<Props> = ({ chapters, onPracticeKnowledgeWi
               融合《马原-吉井》历年真题考点 + 《马原-学小帮》详述、巧记与易错点拨（同时作为 AI 持久记忆的知识源）
             </p>
           </div>
-          <span className="text-xs px-2.5 py-1 rounded-full bg-stone-100 text-stone-600 font-medium">
-            当前显示 {items.length} 条考点
-          </span>
+          <div className="flex items-center gap-2">
+            <span className="text-xs px-2.5 py-1 rounded-full bg-stone-100 text-stone-600 font-medium">
+              当前显示 {items.length} 条考点
+            </span>
+            <button
+              type="button"
+              onClick={() => setEditorTarget({ open: true, item: null })}
+              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-red-800 hover:bg-red-900 text-white text-xs font-medium cursor-pointer"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              新增考点
+            </button>
+          </div>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
@@ -146,14 +163,24 @@ export const KnowledgeView: React.FC<Props> = ({ chapters, onPracticeKnowledgeWi
                   <h3 className="text-base font-bold text-stone-900">{kp.title}</h3>
                 </div>
 
-                <button
-                  type="button"
-                  onClick={() => onPracticeKnowledgeWithAi(kp)}
-                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-red-50 hover:bg-red-100 border border-red-200 text-red-800 text-xs font-medium transition cursor-pointer"
-                >
-                  <Sparkles className="w-3.5 h-3.5" />
-                  让 AI 就此考点出题
-                </button>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setEditorTarget({ open: true, item: kp })}
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border border-stone-200 hover:border-red-300 hover:bg-red-50/50 text-stone-600 hover:text-red-800 text-xs font-medium transition cursor-pointer"
+                  >
+                    <Pencil className="w-3.5 h-3.5" />
+                    编辑
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onPracticeKnowledgeWithAi(kp)}
+                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-red-50 hover:bg-red-100 border border-red-200 text-red-800 text-xs font-medium transition cursor-pointer"
+                  >
+                    <Sparkles className="w-3.5 h-3.5" />
+                    让 AI 就此考点出题
+                  </button>
+                </div>
               </div>
 
               <p className="text-sm text-stone-700 leading-relaxed whitespace-pre-line">{kp.summary}</p>
@@ -198,6 +225,27 @@ export const KnowledgeView: React.FC<Props> = ({ chapters, onPracticeKnowledgeWi
             </div>
           ))}
         </div>
+      )}
+
+      {editorTarget.open && (
+        <KnowledgeEditorModal
+          initial={editorTarget.item}
+          chapters={chapters}
+          isAdmin={user.role === 'admin'}
+          onClose={() => setEditorTarget({ open: false, item: null })}
+          onSaved={(saved) => {
+            setEditorTarget({ open: false, item: null });
+            setItems((prev) => {
+              const exists = prev.some((x) => x.id === saved.id);
+              return exists ? prev.map((x) => (x.id === saved.id ? saved : x)) : [saved, ...prev];
+            });
+            onMetaRefresh?.();
+          }}
+          onDeleted={(id) => {
+            setItems((prev) => prev.filter((x) => x.id !== id));
+            onMetaRefresh?.();
+          }}
+        />
       )}
     </div>
   );
