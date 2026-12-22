@@ -560,7 +560,7 @@ app.put('/api/questions/:id', requireAuth, async (c) => {
       blanks_json = ?, answer_points_json = ?, full_answer = ?,
       hint = ?, explanation = ?, importance = ?,
       weight = COALESCE(?, weight),
-      page_ref = ?, updated_at = datetime('now')
+      page_ref = ?, is_user_edited = 1, updated_at = datetime('now')
     WHERE id = ?
   `).run(
     d.type,
@@ -940,13 +940,15 @@ app.put('/api/knowledge/:id', requireAuth, async (c) => {
     ? body.key_terms.map((x) => String(x).trim()).filter(Boolean)
     : [];
   const weight =
-    user.role === 'admin' && body.weight !== undefined ? Math.max(0, Math.round(Number(body.weight || 0))) : null;
+    user.role === 'admin' && body.weight !== undefined
+      ? Math.max(0, Math.round(Number(body.weight || 0) * 100) / 100)
+      : null;
 
   db.prepare(`
     UPDATE knowledge_points SET
       chapter = ?, section = ?, parent_topic = ?, title = ?, node_type = ?,
       summary = ?, key_terms_json = ?, mnemonics = ?, pitfalls = ?, exam_history = ?,
-      importance = ?, weight = COALESCE(?, weight), page_ref = ?, updated_at = datetime('now')
+      importance = ?, weight = COALESCE(?, weight), page_ref = ?, is_user_edited = 1, updated_at = datetime('now')
     WHERE id = ?
   `).run(
     String(body.chapter || '导论').trim() || '导论',

@@ -218,12 +218,14 @@ export function initSchema(): void {
   }
   ensureColumn('knowledge_points', 'parent_topic', "TEXT NOT NULL DEFAULT ''");
   ensureColumn('knowledge_points', 'node_type', "TEXT NOT NULL DEFAULT 'leaf'");
-  ensureColumn('knowledge_points', 'weight', 'INTEGER NOT NULL DEFAULT 0');
+  ensureColumn('knowledge_points', 'weight', 'REAL NOT NULL DEFAULT 0');
   ensureColumn('knowledge_points', 'exam_hits', 'INTEGER NOT NULL DEFAULT 0');
   ensureColumn('knowledge_points', 'updated_at', "TEXT NOT NULL DEFAULT ''");
-  ensureColumn('questions', 'weight', 'INTEGER NOT NULL DEFAULT 0');
+  ensureColumn('knowledge_points', 'is_user_edited', 'INTEGER NOT NULL DEFAULT 0');
+  ensureColumn('questions', 'weight', 'REAL NOT NULL DEFAULT 0');
   ensureColumn('questions', 'exam_hits', 'INTEGER NOT NULL DEFAULT 0');
   ensureColumn('questions', 'updated_at', "TEXT NOT NULL DEFAULT ''");
+  ensureColumn('questions', 'is_user_edited', 'INTEGER NOT NULL DEFAULT 0');
   db.exec(`
     CREATE INDEX IF NOT EXISTS idx_kp_weight ON knowledge_points(weight DESC);
     CREATE INDEX IF NOT EXISTS idx_q_weight ON questions(weight DESC);
@@ -282,21 +284,21 @@ export function seedDataFiles(): { knowledgeCount: number; questionCount: number
         mnemonics, pitfalls, exam_history, importance, weight, exam_hits, source_book, page_ref
       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       ON CONFLICT(seed_key) DO UPDATE SET
-        chapter=excluded.chapter,
-        section=excluded.section,
-        parent_topic=excluded.parent_topic,
-        title=excluded.title,
-        node_type=excluded.node_type,
-        summary=excluded.summary,
-        key_terms_json=excluded.key_terms_json,
-        mnemonics=excluded.mnemonics,
-        pitfalls=excluded.pitfalls,
-        exam_history=excluded.exam_history,
-        importance=excluded.importance,
+        chapter=CASE WHEN knowledge_points.is_user_edited = 1 THEN knowledge_points.chapter ELSE excluded.chapter END,
+        section=CASE WHEN knowledge_points.is_user_edited = 1 THEN knowledge_points.section ELSE excluded.section END,
+        parent_topic=CASE WHEN knowledge_points.is_user_edited = 1 THEN knowledge_points.parent_topic ELSE excluded.parent_topic END,
+        title=CASE WHEN knowledge_points.is_user_edited = 1 THEN knowledge_points.title ELSE excluded.title END,
+        node_type=CASE WHEN knowledge_points.is_user_edited = 1 THEN knowledge_points.node_type ELSE excluded.node_type END,
+        summary=CASE WHEN knowledge_points.is_user_edited = 1 THEN knowledge_points.summary ELSE excluded.summary END,
+        key_terms_json=CASE WHEN knowledge_points.is_user_edited = 1 THEN knowledge_points.key_terms_json ELSE excluded.key_terms_json END,
+        mnemonics=CASE WHEN knowledge_points.is_user_edited = 1 THEN knowledge_points.mnemonics ELSE excluded.mnemonics END,
+        pitfalls=CASE WHEN knowledge_points.is_user_edited = 1 THEN knowledge_points.pitfalls ELSE excluded.pitfalls END,
+        exam_history=CASE WHEN knowledge_points.is_user_edited = 1 THEN knowledge_points.exam_history ELSE excluded.exam_history END,
+        importance=CASE WHEN knowledge_points.is_user_edited = 1 THEN knowledge_points.importance ELSE excluded.importance END,
         weight=MAX(knowledge_points.weight, excluded.weight),
         exam_hits=MAX(knowledge_points.exam_hits, excluded.exam_hits),
-        source_book=excluded.source_book,
-        page_ref=excluded.page_ref
+        source_book=CASE WHEN knowledge_points.is_user_edited = 1 THEN knowledge_points.source_book ELSE excluded.source_book END,
+        page_ref=CASE WHEN knowledge_points.is_user_edited = 1 THEN knowledge_points.page_ref ELSE excluded.page_ref END
     `);
 
     db.exec('BEGIN');
@@ -326,11 +328,15 @@ export function seedDataFiles(): { knowledgeCount: number; questionCount: number
         );
         knowledgeCount++;
       }
-      // Remove superseded coarse Pass-1 knowledge nodes not present in current seed
-      const existingKp = db.prepare(`SELECT id, seed_key FROM knowledge_points`).all() as Array<{ id: number; seed_key: string }>;
+      // Remove superseded coarse Pass-1 knowledge nodes not present in current seed (preserve user-edited rows)
+      const existingKp = db.prepare(`SELECT id, seed_key, is_user_edited FROM knowledge_points`).all() as Array<{
+        id: number;
+        seed_key: string;
+        is_user_edited: number;
+      }>;
       const delKp = db.prepare(`DELETE FROM knowledge_points WHERE id = ?`);
       for (const row of existingKp) {
-        if (!validKeys.has(row.seed_key)) {
+        if (!validKeys.has(row.seed_key) && row.is_user_edited !== 1) {
           delKp.run(row.id);
         }
       }
@@ -350,21 +356,21 @@ export function seedDataFiles(): { knowledgeCount: number; questionCount: number
         weight, exam_hits, source, source_book, page_ref
       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'bank', ?, ?)
       ON CONFLICT(seed_key) DO UPDATE SET
-        type=excluded.type,
-        chapter=excluded.chapter,
-        section=excluded.section,
-        topic=excluded.topic,
-        prompt=excluded.prompt,
-        blanks_json=excluded.blanks_json,
-        answer_points_json=excluded.answer_points_json,
-        full_answer=excluded.full_answer,
-        hint=excluded.hint,
-        explanation=excluded.explanation,
-        importance=excluded.importance,
+        type=CASE WHEN questions.is_user_edited = 1 THEN questions.type ELSE excluded.type END,
+        chapter=CASE WHEN questions.is_user_edited = 1 THEN questions.chapter ELSE excluded.chapter END,
+        section=CASE WHEN questions.is_user_edited = 1 THEN questions.section ELSE excluded.section END,
+        topic=CASE WHEN questions.is_user_edited = 1 THEN questions.topic ELSE excluded.topic END,
+        prompt=CASE WHEN questions.is_user_edited = 1 THEN questions.prompt ELSE excluded.prompt END,
+        blanks_json=CASE WHEN questions.is_user_edited = 1 THEN questions.blanks_json ELSE excluded.blanks_json END,
+        answer_points_json=CASE WHEN questions.is_user_edited = 1 THEN questions.answer_points_json ELSE excluded.answer_points_json END,
+        full_answer=CASE WHEN questions.is_user_edited = 1 THEN questions.full_answer ELSE excluded.full_answer END,
+        hint=CASE WHEN questions.is_user_edited = 1 THEN questions.hint ELSE excluded.hint END,
+        explanation=CASE WHEN questions.is_user_edited = 1 THEN questions.explanation ELSE excluded.explanation END,
+        importance=CASE WHEN questions.is_user_edited = 1 THEN questions.importance ELSE excluded.importance END,
         weight=MAX(questions.weight, excluded.weight),
         exam_hits=MAX(questions.exam_hits, excluded.exam_hits),
-        source_book=excluded.source_book,
-        page_ref=excluded.page_ref
+        source_book=CASE WHEN questions.is_user_edited = 1 THEN questions.source_book ELSE excluded.source_book END,
+        page_ref=CASE WHEN questions.is_user_edited = 1 THEN questions.page_ref ELSE excluded.page_ref END
     `);
 
     db.exec('BEGIN');
