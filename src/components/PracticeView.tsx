@@ -483,7 +483,7 @@ export const PracticeView: React.FC<Props> = ({
   return (
     <div className="space-y-5">
       {/* Mode Switch & Filters */}
-      <div className="bg-white rounded-2xl border border-stone-200/80 shadow-xs p-4 sm:p-5 space-y-4">
+      <div className="scholar-card rounded-2xl p-4 sm:p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="inline-flex rounded-xl bg-stone-100 p-1">
             <button
@@ -660,9 +660,12 @@ export const PracticeView: React.FC<Props> = ({
           <p className="text-sm">{sourceMode === 'ai' ? 'AI 正在结合马原知识库为您命制题目...' : '正在抽取题目...'}</p>
         </div>
       ) : question ? (
-        <div className="bg-white rounded-2xl border border-stone-200/80 shadow-xs">
+        <div
+          key={`${question.id ?? 'ai'}-${question.prompt.slice(0, 20)}`}
+          className="scholar-card card-enter rounded-2xl"
+        >
           {/* Card Header */}
-          <div className="px-5 sm:px-7 py-4 bg-stone-50/80 border-b border-stone-200/70 rounded-t-2xl flex flex-wrap items-center justify-between gap-2">
+          <div className="px-5 sm:px-7 py-4 bg-stone-50/75 border-b border-stone-200/70 rounded-t-2xl flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-2">
               <span
                 className={`px-2.5 py-1 rounded-lg text-xs font-semibold ${
@@ -1027,7 +1030,7 @@ export const PracticeView: React.FC<Props> = ({
 
           {/* Per-Question Personal & Global Stats Footer */}
           {question.id && (
-            <div className="px-5 sm:px-7 py-3 bg-stone-50/90 border-t border-stone-200/70 flex flex-wrap items-center justify-between gap-2 text-xs text-stone-600">
+            <div className="px-5 sm:px-7 py-3 bg-stone-50/80 border-t border-stone-200/70 rounded-b-2xl flex flex-wrap items-center justify-between gap-2 text-xs text-stone-600 tabular-nums">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="inline-flex items-center gap-1 font-medium text-stone-700">
                   <UserIcon className="w-3.5 h-3.5 text-red-700" />

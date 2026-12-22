@@ -95,21 +95,21 @@ export default function App() {
   }
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#FAF8F5]">
+    <div className="min-h-screen flex flex-col">
       {/* Top Navbar */}
-      <header className="sticky top-0 z-20 bg-white/90 backdrop-blur-md border-b border-stone-200/80">
+      <header className="sticky top-0 z-20 bg-white/85 backdrop-blur-lg border-b border-stone-200/75 shadow-[0_1px_8px_rgba(28,25,23,0.03)]">
         <div className="max-w-5xl mx-auto px-4 h-16 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 shrink-0 min-w-0">
-            <div className="w-9 h-9 shrink-0 rounded-xl bg-gradient-to-br from-red-800 to-red-950 text-amber-200 flex items-center justify-center font-bold text-sm shadow-xs">
+            <div className="w-9 h-9 shrink-0 rounded-xl bg-gradient-to-br from-red-800 to-red-950 text-amber-200 flex items-center justify-center font-bold text-sm shadow-sm ring-1 ring-red-950/10">
               马原
             </div>
             <div className="min-w-0">
-              <div className="font-bold text-stone-900 text-sm sm:text-base leading-tight flex items-center gap-1.5 whitespace-nowrap">
+              <div className="font-bold text-stone-900 text-sm sm:text-base leading-tight flex items-center gap-1.5 whitespace-nowrap tracking-tight">
                 吉大马原智能抽背
                 <Sparkles className="w-3.5 h-3.5 text-amber-600 hidden sm:inline shrink-0" />
               </div>
               <div
-                className="text-[11px] text-stone-500 hidden sm:block whitespace-nowrap"
+                className="text-[11px] text-stone-500 hidden sm:block whitespace-nowrap tabular-nums"
                 title={`填空 ${meta.totals.cloze} 题 · 默写 ${meta.totals.recitation} 题 · 考点 ${meta.totals.knowledgePoints} 条`}
               >
                 {meta.totals.questions} 题 · {meta.totals.knowledgePoints} 考点
@@ -118,14 +118,16 @@ export default function App() {
           </div>
 
           {/* Desktop Nav */}
-          <nav className="hidden lg:flex items-center gap-1 bg-stone-100/90 p-1 rounded-xl shrink-0">
+          <nav className="hidden lg:flex items-center gap-1 bg-stone-100/85 p-1 rounded-xl ring-1 ring-stone-200/60 shrink-0">
             {navItems.map((item) => (
               <button
                 key={item.id}
                 type="button"
                 onClick={() => setTab(item.id)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5 whitespace-nowrap shrink-0 transition cursor-pointer ${
-                  tab === item.id ? 'bg-white text-red-800 shadow-xs' : 'text-stone-600 hover:text-stone-900'
+                className={`px-3.5 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-all duration-150 cursor-pointer ${
+                  tab === item.id
+                    ? 'bg-white text-red-800 shadow-[0_1px_3px_rgba(28,25,23,0.08)]'
+                    : 'text-stone-600 hover:text-stone-900 hover:bg-white/50'
                 }`}
               >
                 {item.icon}

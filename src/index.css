@@ -1,19 +1,63 @@
 @import "tailwindcss";
 
+@keyframes cardEnter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
 @layer base {
+  html {
+    -webkit-tap-highlight-color: transparent;
+    scrollbar-gutter: stable;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(120, 113, 108, 0.28) transparent;
+  }
+
   body {
     font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Segoe UI", sans-serif;
+    background-color: #FAF8F5;
+    background-image:
+      radial-gradient(ellipse 80% 45% at 50% -10%, rgba(185, 28, 28, 0.055), transparent 70%),
+      radial-gradient(ellipse 60% 35% at 90% 10%, rgba(217, 119, 6, 0.045), transparent 65%);
+    background-attachment: fixed;
+    color: #1c1917;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
   }
+
+  ::selection {
+    background-color: rgba(153, 27, 27, 0.16);
+    color: #7f1d1d;
+  }
+}
+
+.scholar-card {
+  background-color: rgba(255, 255, 255, 0.96);
+  border: 1px solid rgba(231, 229, 228, 0.85);
+  box-shadow:
+    0 1px 2px rgba(28, 25, 23, 0.03),
+    0 6px 20px -8px rgba(28, 25, 23, 0.06);
+}
+
+.card-enter {
+  animation: cardEnter 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .cloze-input {
   border-bottom: 2px solid #b91c1c;
   background-color: #fff5f5;
-  transition: all 150ms ease;
+  transition: all 160ms cubic-bezier(0.22, 1, 0.36, 1);
 }
+
 .cloze-input:focus {
   outline: none;
   background-color: #ffffff;
   border-bottom-color: #7f1d1d;
-  box-shadow: 0 2px 0 0 rgba(185, 28, 28, 0.25);
+  box-shadow: 0 3px 8px -2px rgba(185, 28, 28, 0.22);
 }

@@ -34,8 +34,8 @@ export const ExamRefsPopover: React.FC<{ refs?: string[] }> = ({ refs }) => {
       </button>
 
       {open && (
-        <div className="absolute left-0 top-full pt-1.5 z-40">
-          <div className="w-max min-w-[168px] max-w-[260px] rounded-xl border border-stone-200 bg-white p-2.5 shadow-lg">
+        <div className="absolute left-0 top-full pt-1.5 z-40 card-enter">
+          <div className="w-max min-w-[168px] max-w-[260px] rounded-xl border border-stone-200/90 bg-white/95 backdrop-blur-md p-2.5 shadow-lg">
             <div className="text-[10px] font-medium text-stone-400 mb-1.5">
               原题出处（{items.length}）
             </div>
