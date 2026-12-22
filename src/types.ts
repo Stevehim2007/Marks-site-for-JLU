@@ -60,6 +60,7 @@ export interface QuestionItem {
   importance: number;
   weight?: number;
   exam_hits?: number;
+  exam_refs?: string[];
   source?: 'bank' | 'ai';
   source_book: string;
   page_ref: string;
@@ -82,6 +83,7 @@ export interface KnowledgeItem {
   importance: number;
   weight?: number;
   exam_hits?: number;
+  exam_refs?: string[];
   source_book: string;
   page_ref: string;
 }

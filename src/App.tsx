@@ -7,9 +7,9 @@ import {
   Settings,
   Shield,
   Shuffle,
-  Sparkles,
   X,
 } from 'lucide-react';
+import { AnimatePresence } from 'motion/react';
 import { api, ApiError } from './api';
 import type { KnowledgeItem, MetaResponse, User } from './types';
 import { AuthView } from './components/AuthView';
@@ -18,6 +18,7 @@ import { KnowledgeView } from './components/KnowledgeView';
 import { StatsView } from './components/StatsView';
 import { AiSettingsView } from './components/AiSettingsView';
 import { AdminView } from './components/AdminView';
+import { AnimatedTabs, MotionModalBackdrop } from './components/motion-primitives';
 
 type Tab = 'practice' | 'knowledge' | 'stats' | 'ai' | 'admin';
 
@@ -67,8 +68,11 @@ export default function App() {
 
   if (!authChecked) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[#FAF8F5] text-stone-500 text-sm">
-        正在加载吉大马原抽背系统...
+      <div className="min-h-screen flex items-center justify-center bg-zinc-50 text-zinc-500 text-sm">
+        <span className="inline-flex items-center gap-2 font-mono text-xs tracking-wide">
+          <span className="h-2 w-2 rounded-full bg-zinc-900 animate-pulse" />
+          正在加载吉大马原抽背系统...
+        </span>
       </div>
     );
   }
@@ -85,31 +89,30 @@ export default function App() {
   }
 
   const navItems: Array<{ id: Tab; label: string; icon: React.ReactNode }> = [
-    { id: 'practice', label: '抽题背诵', icon: <Shuffle className="w-4 h-4 shrink-0" /> },
-    { id: 'knowledge', label: '知识库', icon: <BookOpen className="w-4 h-4 shrink-0" /> },
-    { id: 'stats', label: '错题与进度', icon: <BarChart3 className="w-4 h-4 shrink-0" /> },
-    { id: 'ai', label: 'AI 配置', icon: <Cpu className="w-4 h-4 shrink-0" /> },
+    { id: 'practice', label: '抽题背诵', icon: <Shuffle className="w-3.5 h-3.5 shrink-0" /> },
+    { id: 'knowledge', label: '知识库', icon: <BookOpen className="w-3.5 h-3.5 shrink-0" /> },
+    { id: 'stats', label: '错题与进度', icon: <BarChart3 className="w-3.5 h-3.5 shrink-0" /> },
+    { id: 'ai', label: 'AI 配置', icon: <Cpu className="w-3.5 h-3.5 shrink-0" /> },
   ];
   if (user.role === 'admin') {
-    navItems.push({ id: 'admin', label: '管理后台', icon: <Shield className="w-4 h-4 shrink-0" /> });
+    navItems.push({ id: 'admin', label: '管理后台', icon: <Shield className="w-3.5 h-3.5 shrink-0" /> });
   }
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#FAF8F5]">
+    <div className="min-h-screen flex flex-col bg-zinc-50 text-zinc-900">
       {/* Top Navbar */}
-      <header className="sticky top-0 z-20 bg-white/90 backdrop-blur-md border-b border-stone-200/80">
-        <div className="max-w-5xl mx-auto px-4 h-16 flex items-center justify-between gap-3">
+      <header className="sticky top-0 z-20 bg-white/80 backdrop-blur-md border-b border-zinc-200/80">
+        <div className="max-w-5xl mx-auto px-4 h-15 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 shrink-0 min-w-0">
-            <div className="w-9 h-9 shrink-0 rounded-xl bg-gradient-to-br from-red-800 to-red-950 text-amber-200 flex items-center justify-center font-bold text-sm shadow-xs">
+            <div className="w-8 h-8 shrink-0 rounded-lg bg-zinc-950 text-zinc-50 flex items-center justify-center font-semibold text-xs tracking-tight shadow-xs">
               马原
             </div>
             <div className="min-w-0">
-              <div className="font-bold text-stone-900 text-sm sm:text-base leading-tight flex items-center gap-1.5 whitespace-nowrap">
+              <div className="font-semibold text-zinc-950 text-sm tracking-tight leading-tight whitespace-nowrap">
                 吉大马原智能抽背
-                <Sparkles className="w-3.5 h-3.5 text-amber-600 hidden sm:inline shrink-0" />
               </div>
               <div
-                className="text-[11px] text-stone-500 hidden sm:block whitespace-nowrap"
+                className="text-[11px] font-mono text-zinc-400 hidden sm:block whitespace-nowrap tabular-nums"
                 title={`填空 ${meta.totals.cloze} 题 · 默写 ${meta.totals.recitation} 题 · 考点 ${meta.totals.knowledgePoints} 条`}
               >
                 {meta.totals.questions} 题 · {meta.totals.knowledgePoints} 考点
@@ -117,28 +120,23 @@ export default function App() {
             </div>
           </div>
 
-          {/* Desktop Nav */}
-          <nav className="hidden lg:flex items-center gap-1 bg-stone-100/90 p-1 rounded-xl shrink-0">
-            {navItems.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => setTab(item.id)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5 whitespace-nowrap shrink-0 transition cursor-pointer ${
-                  tab === item.id ? 'bg-white text-red-800 shadow-xs' : 'text-stone-600 hover:text-stone-900'
-                }`}
-              >
-                {item.icon}
-                <span>{item.label}</span>
-              </button>
-            ))}
+          {/* Desktop Nav (Motion-Primitives AnimatedTabs) */}
+          <nav className="hidden lg:flex items-center shrink-0">
+            <AnimatedTabs
+              items={navItems}
+              activeId={tab}
+              onChange={setTab}
+              layoutPrefix="top-nav"
+            />
           </nav>
 
           {/* User Info */}
           <div className="flex items-center gap-2 shrink-0">
-            <div className="text-right hidden sm:block whitespace-nowrap">
-              <div className="text-xs font-semibold text-stone-800 max-w-[110px] truncate">{user.display_name}</div>
-              <div className="text-[11px] text-stone-400">{user.role === 'admin' ? '管理员' : '同学'}</div>
+            <div className="text-right hidden sm:block whitespace-nowrap pr-1">
+              <div className="text-xs font-medium text-zinc-900 max-w-[110px] truncate">{user.display_name}</div>
+              <div className="text-[10px] font-mono uppercase tracking-wider text-zinc-400">
+                {user.role === 'admin' ? 'ADMIN' : 'STUDENT'}
+              </div>
             </div>
             <button
               type="button"
@@ -147,7 +145,7 @@ export default function App() {
                 setSettingsMsg('');
                 setSettingsOpen(true);
               }}
-              className="p-2 rounded-xl border border-stone-200 text-stone-500 hover:text-red-800 hover:border-red-200 transition cursor-pointer shrink-0"
+              className="p-2 rounded-lg border border-zinc-200 bg-white text-zinc-500 hover:text-zinc-950 hover:border-zinc-300 transition cursor-pointer shrink-0"
               title="学习设置（错题移出规则）"
             >
               <Settings className="w-4 h-4" />
@@ -155,7 +153,7 @@ export default function App() {
             <button
               type="button"
               onClick={handleLogout}
-              className="p-2 rounded-xl border border-stone-200 text-stone-500 hover:text-red-800 hover:border-red-200 transition cursor-pointer shrink-0"
+              className="p-2 rounded-lg border border-zinc-200 bg-white text-zinc-500 hover:text-rose-700 hover:border-rose-200 transition cursor-pointer shrink-0"
               title="退出登录"
             >
               <LogOut className="w-4 h-4" />
@@ -164,14 +162,14 @@ export default function App() {
         </div>
 
         {/* Tablet & Mobile Nav */}
-        <div className="lg:hidden border-t border-stone-100 px-3 py-1.5 flex items-center gap-1.5 overflow-x-auto">
+        <div className="lg:hidden border-t border-zinc-100 px-3 py-1.5 flex items-center gap-1.5 overflow-x-auto bg-white/90">
           {navItems.map((item) => (
             <button
               key={item.id}
               type="button"
               onClick={() => setTab(item.id)}
               className={`shrink-0 whitespace-nowrap px-3 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5 transition cursor-pointer ${
-                tab === item.id ? 'bg-red-800 text-white' : 'text-stone-600 hover:bg-stone-100'
+                tab === item.id ? 'bg-zinc-950 text-white' : 'text-zinc-600 hover:bg-zinc-100'
               }`}
             >
               {item.icon}
@@ -226,87 +224,89 @@ export default function App() {
       </main>
 
       {/* Quick Study Settings Modal */}
-      {settingsOpen && (
-        <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl border border-stone-200 shadow-xl w-full max-w-md p-5 space-y-4">
-            <div className="flex items-center justify-between">
-              <h3 className="font-bold text-stone-900 text-base flex items-center gap-2">
-                <Settings className="w-4 h-4 text-red-700" />
-                个人学习设置
-              </h3>
-              <button
-                type="button"
-                onClick={() => setSettingsOpen(false)}
-                className="p-1.5 rounded-lg hover:bg-stone-100 text-stone-500 cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
+      <AnimatePresence>
+        {settingsOpen && (
+          <MotionModalBackdrop onClose={() => setSettingsOpen(false)}>
+            <div className="bg-white rounded-2xl border border-zinc-200 shadow-2xl w-full max-w-md p-5 space-y-4">
+              <div className="flex items-center justify-between">
+                <h3 className="font-semibold text-zinc-950 text-sm tracking-tight flex items-center gap-2">
+                  <Settings className="w-4 h-4 text-zinc-700" />
+                  个人学习设置
+                </h3>
+                <button
+                  type="button"
+                  onClick={() => setSettingsOpen(false)}
+                  className="p-1.5 rounded-lg hover:bg-zinc-100 text-zinc-400 hover:text-zinc-900 transition cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
 
-            <div className="space-y-2 text-sm">
-              <label className="block font-medium text-stone-800">错题本自动移出阈值</label>
-              <p className="text-xs text-stone-500 leading-relaxed">
-                做错进入错题本的题目，经过连续重刷答对多少次后自动移出错题本？（填 <code>0</code> 表示永不自动移出）
-              </p>
-              <div className="flex items-center gap-2 pt-1">
-                <span className="text-xs text-stone-600">连续重刷答对</span>
-                <input
-                  type="number"
-                  min={0}
-                  max={20}
-                  value={thresholdDraft}
-                  onChange={(e) => setThresholdDraft(Math.max(0, Math.min(20, Number(e.target.value) || 0)))}
-                  className="w-20 rounded-xl border border-stone-300 px-3 py-1.5 text-center font-mono text-sm outline-none focus:border-red-700"
-                />
-                <span className="text-xs text-stone-600">次后自动移出</span>
+              <div className="space-y-2 text-sm">
+                <label className="block font-medium text-zinc-900 text-xs">错题本自动移出阈值</label>
+                <p className="text-xs text-zinc-500 leading-relaxed">
+                  做错进入错题本的题目，经过连续重刷答对多少次后自动移出错题本？（填 <code className="px-1 py-0.5 rounded bg-zinc-100 font-mono text-zinc-800">0</code> 表示永不自动移出）
+                </p>
+                <div className="flex items-center gap-2 pt-1">
+                  <span className="text-xs text-zinc-600">连续重刷答对</span>
+                  <input
+                    type="number"
+                    min={0}
+                    max={20}
+                    value={thresholdDraft}
+                    onChange={(e) => setThresholdDraft(Math.max(0, Math.min(20, Number(e.target.value) || 0)))}
+                    className="w-20 rounded-lg mp-input px-3 py-1.5 text-center font-mono text-sm tabular-nums"
+                  />
+                  <span className="text-xs text-zinc-600">次后自动移出</span>
+                </div>
+              </div>
+
+              {settingsMsg && (
+                <div className="rounded-xl bg-emerald-50 border border-emerald-200 px-3.5 py-2 text-xs text-emerald-800">
+                  {settingsMsg}
+                </div>
+              )}
+
+              <div className="flex justify-end gap-2 pt-3 border-t border-zinc-100">
+                <button
+                  type="button"
+                  onClick={() => setSettingsOpen(false)}
+                  className="px-4 py-2 rounded-lg border border-zinc-200 hover:bg-zinc-50 text-zinc-700 text-xs font-medium transition cursor-pointer"
+                >
+                  关闭
+                </button>
+                <button
+                  type="button"
+                  disabled={savingSettings}
+                  onClick={async () => {
+                    setSavingSettings(true);
+                    setSettingsMsg('');
+                    try {
+                      const res = await api<{ wrongClearThreshold: number; clearedCount: number }>('/api/user/preferences', {
+                        method: 'PUT',
+                        body: JSON.stringify({ wrongClearThreshold: thresholdDraft }),
+                      });
+                      setUser((prev) => (prev ? { ...prev, wrong_clear_threshold: res.wrongClearThreshold } : null));
+                      setSettingsMsg(
+                        res.clearedCount > 0
+                          ? `已保存！另有 ${res.clearedCount} 道满足条件的错题已移出错题本`
+                          : '设置已保存！',
+                      );
+                    } catch (err) {
+                      setSettingsMsg(err instanceof ApiError ? err.message : '保存失败');
+                    } finally {
+                      setSavingSettings(false);
+                    }
+                  }}
+                  className="px-4 py-2 rounded-lg bg-zinc-950 hover:bg-zinc-800 disabled:opacity-60 text-white text-xs font-medium transition cursor-pointer"
+                >
+                  {savingSettings ? '保存中...' : '保存设置'}
+                </button>
               </div>
             </div>
-
-            {settingsMsg && (
-              <div className="rounded-xl bg-emerald-50 border border-emerald-200 px-3.5 py-2 text-xs text-emerald-800">
-                {settingsMsg}
-              </div>
-            )}
-
-            <div className="flex justify-end gap-2 pt-2 border-t border-stone-100">
-              <button
-                type="button"
-                onClick={() => setSettingsOpen(false)}
-                className="px-4 py-2 rounded-xl border border-stone-300 text-stone-700 text-sm cursor-pointer"
-              >
-                关闭
-              </button>
-              <button
-                type="button"
-                disabled={savingSettings}
-                onClick={async () => {
-                  setSavingSettings(true);
-                  setSettingsMsg('');
-                  try {
-                    const res = await api<{ wrongClearThreshold: number; clearedCount: number }>('/api/user/preferences', {
-                      method: 'PUT',
-                      body: JSON.stringify({ wrongClearThreshold: thresholdDraft }),
-                    });
-                    setUser((prev) => (prev ? { ...prev, wrong_clear_threshold: res.wrongClearThreshold } : null));
-                    setSettingsMsg(
-                      res.clearedCount > 0
-                        ? `已保存！另有 ${res.clearedCount} 道满足条件的错题已移出错题本`
-                        : '设置已保存！',
-                    );
-                  } catch (err) {
-                    setSettingsMsg(err instanceof ApiError ? err.message : '保存失败');
-                  } finally {
-                    setSavingSettings(false);
-                  }
-                }}
-                className="px-5 py-2 rounded-xl bg-red-800 hover:bg-red-900 disabled:opacity-60 text-white text-sm font-medium cursor-pointer"
-              >
-                {savingSettings ? '保存中...' : '保存设置'}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+          </MotionModalBackdrop>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

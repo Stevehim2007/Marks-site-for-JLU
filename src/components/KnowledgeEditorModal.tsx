@@ -108,10 +108,10 @@ export const KnowledgeEditorModal: React.FC<Props> = ({
 
   return (
     <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
-      <div className="bg-white rounded-2xl border border-stone-200 shadow-xl w-full max-w-2xl max-h-[90vh] flex flex-col">
-        <div className="px-5 py-4 border-b border-stone-200 flex items-center justify-between">
-          <h3 className="font-bold text-stone-900 text-base">{isEdit ? '编辑知识点' : '新增知识点'}</h3>
-          <button type="button" onClick={onClose} className="p-1.5 rounded-lg hover:bg-stone-100 text-stone-500 cursor-pointer">
+      <div className="bg-white rounded-2xl border border-zinc-200 shadow-xl w-full max-w-2xl max-h-[90vh] flex flex-col">
+        <div className="px-5 py-4 border-b border-zinc-200 flex items-center justify-between">
+          <h3 className="font-bold text-zinc-900 text-base">{isEdit ? '编辑知识点' : '新增知识点'}</h3>
+          <button type="button" onClick={onClose} className="p-1.5 rounded-lg hover:bg-zinc-100 text-zinc-500 cursor-pointer">
             <X className="w-4 h-4" />
           </button>
         </div>
@@ -119,11 +119,11 @@ export const KnowledgeEditorModal: React.FC<Props> = ({
         <form onSubmit={handleSubmit} className="p-5 space-y-4 overflow-y-auto flex-1 text-sm">
           <div className="grid sm:grid-cols-3 gap-3">
             <div className="sm:col-span-2">
-              <label className="block text-xs text-stone-500 mb-1">章节</label>
+              <label className="block text-xs text-zinc-500 mb-1">章节</label>
               <select
                 value={chapter}
                 onChange={(e) => setChapter(e.target.value)}
-                className="w-full rounded-xl border border-stone-300 px-3 py-2 outline-none focus:border-red-700"
+                className="w-full rounded-xl border border-zinc-300 px-3 py-2 outline-none focus:border-zinc-900"
               >
                 {chapterOptions.map((c) => (
                   <option key={c} value={c}>
@@ -133,11 +133,11 @@ export const KnowledgeEditorModal: React.FC<Props> = ({
               </select>
             </div>
             <div>
-              <label className="block text-xs text-stone-500 mb-1">节点类型</label>
+              <label className="block text-xs text-zinc-500 mb-1">节点类型</label>
               <select
                 value={nodeType}
                 onChange={(e) => setNodeType(e.target.value as 'branch' | 'leaf')}
-                className="w-full rounded-xl border border-stone-300 px-3 py-2 outline-none"
+                className="w-full rounded-xl border border-zinc-300 px-3 py-2 outline-none"
               >
                 <option value="branch">树状主干（必背默写）</option>
                 <option value="leaf">黑体概念 / 定义</option>
@@ -147,106 +147,106 @@ export const KnowledgeEditorModal: React.FC<Props> = ({
 
           <div className="grid sm:grid-cols-3 gap-3">
             <div>
-              <label className="block text-xs text-stone-500 mb-1">小节</label>
+              <label className="block text-xs text-zinc-500 mb-1">小节</label>
               <input
                 type="text"
                 value={section}
                 onChange={(e) => setSection(e.target.value)}
-                className="w-full rounded-xl border border-stone-300 px-3 py-2 outline-none focus:border-red-700"
+                className="w-full rounded-xl border border-zinc-300 px-3 py-2 outline-none focus:border-zinc-900"
               />
             </div>
             <div>
-              <label className="block text-xs text-stone-500 mb-1">上级主题节点</label>
+              <label className="block text-xs text-zinc-500 mb-1">上级主题节点</label>
               <input
                 type="text"
                 value={parentTopic}
                 onChange={(e) => setParentTopic(e.target.value)}
                 placeholder="如 矛盾的同一性"
-                className="w-full rounded-xl border border-stone-300 px-3 py-2 outline-none focus:border-red-700"
+                className="w-full rounded-xl border border-zinc-300 px-3 py-2 outline-none focus:border-zinc-900"
               />
             </div>
             <div>
-              <label className="block text-xs text-stone-500 mb-1">来源页码</label>
+              <label className="block text-xs text-zinc-500 mb-1">来源页码</label>
               <input
                 type="text"
                 value={pageRef}
                 onChange={(e) => setPageRef(e.target.value)}
                 placeholder="如 马原-学小帮 p.26"
-                className="w-full rounded-xl border border-stone-300 px-3 py-2 outline-none focus:border-red-700"
+                className="w-full rounded-xl border border-zinc-300 px-3 py-2 outline-none focus:border-zinc-900"
               />
             </div>
           </div>
 
           <div>
-            <label className="block text-xs text-stone-500 mb-1">考点标题 *</label>
+            <label className="block text-xs text-zinc-500 mb-1">考点标题 *</label>
             <input
               type="text"
               required
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              className="w-full rounded-xl border border-stone-300 px-3 py-2 outline-none focus:border-red-700"
+              className="w-full rounded-xl border border-zinc-300 px-3 py-2 outline-none focus:border-zinc-900"
             />
           </div>
 
           <div>
-            <label className="block text-xs text-stone-500 mb-1">原理正文与分点总结 *</label>
+            <label className="block text-xs text-zinc-500 mb-1">原理正文与分点总结 *</label>
             <textarea
               required
               rows={5}
               value={summary}
               onChange={(e) => setSummary(e.target.value)}
-              className="w-full rounded-xl border border-stone-300 p-3 outline-none focus:border-red-700"
+              className="w-full rounded-xl border border-zinc-300 p-3 outline-none focus:border-zinc-900"
             />
           </div>
 
           <div>
-            <label className="block text-xs text-stone-500 mb-1">核心关键词（顿号或逗号分隔）</label>
+            <label className="block text-xs text-zinc-500 mb-1">核心关键词（顿号或逗号分隔）</label>
             <input
               type="text"
               value={keyTermsText}
               onChange={(e) => setKeyTermsText(e.target.value)}
-              className="w-full rounded-xl border border-stone-300 px-3 py-2 outline-none focus:border-red-700"
+              className="w-full rounded-xl border border-zinc-300 px-3 py-2 outline-none focus:border-zinc-900"
             />
           </div>
 
           <div className="grid sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs text-stone-500 mb-1">巧记口诀</label>
+              <label className="block text-xs text-zinc-500 mb-1">巧记口诀</label>
               <input
                 type="text"
                 value={mnemonics}
                 onChange={(e) => setMnemonics(e.target.value)}
-                className="w-full rounded-xl border border-stone-300 px-3 py-2 outline-none focus:border-red-700"
+                className="w-full rounded-xl border border-zinc-300 px-3 py-2 outline-none focus:border-zinc-900"
               />
             </div>
             <div>
-              <label className="block text-xs text-stone-500 mb-1">易错提醒</label>
+              <label className="block text-xs text-zinc-500 mb-1">易错提醒</label>
               <input
                 type="text"
                 value={pitfalls}
                 onChange={(e) => setPitfalls(e.target.value)}
-                className="w-full rounded-xl border border-stone-300 px-3 py-2 outline-none focus:border-red-700"
+                className="w-full rounded-xl border border-zinc-300 px-3 py-2 outline-none focus:border-zinc-900"
               />
             </div>
           </div>
 
           <div className="grid sm:grid-cols-3 gap-3">
             <div className="sm:col-span-2">
-              <label className="block text-xs text-stone-500 mb-1">吉大历年考情</label>
+              <label className="block text-xs text-zinc-500 mb-1">吉大历年考情</label>
               <input
                 type="text"
                 value={examHistory}
                 onChange={(e) => setExamHistory(e.target.value)}
-                className="w-full rounded-xl border border-stone-300 px-3 py-2 outline-none focus:border-red-700"
+                className="w-full rounded-xl border border-zinc-300 px-3 py-2 outline-none focus:border-zinc-900"
               />
             </div>
             <div className="grid grid-cols-2 gap-2">
               <div>
-                <label className="block text-xs text-stone-500 mb-1">重要度</label>
+                <label className="block text-xs text-zinc-500 mb-1">重要度</label>
                 <select
                   value={importance}
                   onChange={(e) => setImportance(Number(e.target.value))}
-                  className="w-full rounded-xl border border-stone-300 px-2 py-2 outline-none"
+                  className="w-full rounded-xl border border-zinc-300 px-2 py-2 outline-none"
                 >
                   <option value={3}>3·必考</option>
                   <option value={2}>2·常考</option>
@@ -255,29 +255,29 @@ export const KnowledgeEditorModal: React.FC<Props> = ({
               </div>
               {isAdmin && (
                 <div>
-                  <label className="block text-xs text-stone-500 mb-1">权重</label>
+                  <label className="block text-xs text-zinc-500 mb-1">权重</label>
                   <input
                     type="number"
                     min={0}
                     value={weight}
                     onChange={(e) => setWeight(Number(e.target.value))}
-                    className="w-full rounded-xl border border-stone-300 px-2 py-2 outline-none"
+                    className="w-full rounded-xl border border-zinc-300 px-2 py-2 outline-none"
                   />
                 </div>
               )}
             </div>
           </div>
 
-          {error && <div className="rounded-xl bg-red-50 border border-red-200 px-3.5 py-2 text-xs text-red-700">{error}</div>}
+          {error && <div className="rounded-xl bg-red-50 border border-zinc-200 px-3.5 py-2 text-xs text-rose-700">{error}</div>}
 
-          <div className="flex items-center justify-between pt-2 border-t border-stone-100">
+          <div className="flex items-center justify-between pt-2 border-t border-zinc-100">
             <div>
               {isEdit && isAdmin && (
                 <button
                   type="button"
                   disabled={saving}
                   onClick={handleDelete}
-                  className="inline-flex items-center gap-1 px-3 py-2 rounded-xl border border-red-200 text-red-700 hover:bg-red-50 text-xs font-medium cursor-pointer"
+                  className="inline-flex items-center gap-1 px-3 py-2 rounded-xl border border-zinc-200 text-rose-700 hover:bg-red-50 text-xs font-medium cursor-pointer"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
                   删除考点
@@ -288,14 +288,14 @@ export const KnowledgeEditorModal: React.FC<Props> = ({
               <button
                 type="button"
                 onClick={onClose}
-                className="px-4 py-2 rounded-xl border border-stone-300 text-stone-700 hover:bg-stone-50 text-sm cursor-pointer"
+                className="px-4 py-2 rounded-xl border border-zinc-300 text-zinc-700 hover:bg-zinc-50 text-sm cursor-pointer"
               >
                 取消
               </button>
               <button
                 type="submit"
                 disabled={saving}
-                className="inline-flex items-center gap-1.5 px-5 py-2 rounded-xl bg-red-800 hover:bg-red-900 disabled:opacity-60 text-white text-sm font-medium cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-5 py-2 rounded-xl bg-zinc-950 hover:bg-zinc-800 disabled:opacity-60 text-white text-sm font-medium cursor-pointer"
               >
                 {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
                 保存修改
