@@ -85,56 +85,59 @@ export default function App() {
   }
 
   const navItems: Array<{ id: Tab; label: string; icon: React.ReactNode }> = [
-    { id: 'practice', label: '抽题背诵', icon: <Shuffle className="w-4 h-4" /> },
-    { id: 'knowledge', label: '知识库', icon: <BookOpen className="w-4 h-4" /> },
-    { id: 'stats', label: '错题与进度', icon: <BarChart3 className="w-4 h-4" /> },
-    { id: 'ai', label: 'AI 记忆配置', icon: <Cpu className="w-4 h-4" /> },
+    { id: 'practice', label: '抽题背诵', icon: <Shuffle className="w-4 h-4 shrink-0" /> },
+    { id: 'knowledge', label: '知识库', icon: <BookOpen className="w-4 h-4 shrink-0" /> },
+    { id: 'stats', label: '错题与进度', icon: <BarChart3 className="w-4 h-4 shrink-0" /> },
+    { id: 'ai', label: 'AI 配置', icon: <Cpu className="w-4 h-4 shrink-0" /> },
   ];
   if (user.role === 'admin') {
-    navItems.push({ id: 'admin', label: '邀请码管理', icon: <Shield className="w-4 h-4" /> });
+    navItems.push({ id: 'admin', label: '管理后台', icon: <Shield className="w-4 h-4 shrink-0" /> });
   }
 
   return (
     <div className="min-h-screen flex flex-col bg-[#FAF8F5]">
       {/* Top Navbar */}
       <header className="sticky top-0 z-20 bg-white/90 backdrop-blur-md border-b border-stone-200/80">
-        <div className="max-w-5xl mx-auto px-4 h-16 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-red-800 to-red-950 text-amber-200 flex items-center justify-center font-bold text-sm shadow-xs">
+        <div className="max-w-5xl mx-auto px-4 h-16 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5 shrink-0 min-w-0">
+            <div className="w-9 h-9 shrink-0 rounded-xl bg-gradient-to-br from-red-800 to-red-950 text-amber-200 flex items-center justify-center font-bold text-sm shadow-xs">
               马原
             </div>
-            <div>
-              <div className="font-bold text-stone-900 text-sm sm:text-base leading-tight flex items-center gap-1.5">
+            <div className="min-w-0">
+              <div className="font-bold text-stone-900 text-sm sm:text-base leading-tight flex items-center gap-1.5 whitespace-nowrap">
                 吉大马原智能抽背
-                <Sparkles className="w-3.5 h-3.5 text-amber-600 hidden sm:inline" />
+                <Sparkles className="w-3.5 h-3.5 text-amber-600 hidden sm:inline shrink-0" />
               </div>
-              <div className="text-[11px] text-stone-500 hidden sm:block">
-                题库 {meta.totals.questions} 题（填空 {meta.totals.cloze} · 默写 {meta.totals.recitation}）· 考点 {meta.totals.knowledgePoints} 条
+              <div
+                className="text-[11px] text-stone-500 hidden sm:block whitespace-nowrap"
+                title={`填空 ${meta.totals.cloze} 题 · 默写 ${meta.totals.recitation} 题 · 考点 ${meta.totals.knowledgePoints} 条`}
+              >
+                {meta.totals.questions} 题 · {meta.totals.knowledgePoints} 考点
               </div>
             </div>
           </div>
 
           {/* Desktop Nav */}
-          <nav className="hidden md:flex items-center gap-1 bg-stone-100/90 p-1 rounded-xl">
+          <nav className="hidden lg:flex items-center gap-1 bg-stone-100/90 p-1 rounded-xl shrink-0">
             {navItems.map((item) => (
               <button
                 key={item.id}
                 type="button"
                 onClick={() => setTab(item.id)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5 transition cursor-pointer ${
+                className={`px-3 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5 whitespace-nowrap shrink-0 transition cursor-pointer ${
                   tab === item.id ? 'bg-white text-red-800 shadow-xs' : 'text-stone-600 hover:text-stone-900'
                 }`}
               >
                 {item.icon}
-                {item.label}
+                <span>{item.label}</span>
               </button>
             ))}
           </nav>
 
           {/* User Info */}
-          <div className="flex items-center gap-2">
-            <div className="text-right hidden sm:block">
-              <div className="text-xs font-semibold text-stone-800">{user.display_name}</div>
+          <div className="flex items-center gap-2 shrink-0">
+            <div className="text-right hidden sm:block whitespace-nowrap">
+              <div className="text-xs font-semibold text-stone-800 max-w-[110px] truncate">{user.display_name}</div>
               <div className="text-[11px] text-stone-400">{user.role === 'admin' ? '管理员' : '同学'}</div>
             </div>
             <button
@@ -144,7 +147,7 @@ export default function App() {
                 setSettingsMsg('');
                 setSettingsOpen(true);
               }}
-              className="p-2 rounded-xl border border-stone-200 text-stone-500 hover:text-red-800 hover:border-red-200 transition cursor-pointer"
+              className="p-2 rounded-xl border border-stone-200 text-stone-500 hover:text-red-800 hover:border-red-200 transition cursor-pointer shrink-0"
               title="学习设置（错题移出规则）"
             >
               <Settings className="w-4 h-4" />
@@ -152,7 +155,7 @@ export default function App() {
             <button
               type="button"
               onClick={handleLogout}
-              className="p-2 rounded-xl border border-stone-200 text-stone-500 hover:text-red-800 hover:border-red-200 transition cursor-pointer"
+              className="p-2 rounded-xl border border-stone-200 text-stone-500 hover:text-red-800 hover:border-red-200 transition cursor-pointer shrink-0"
               title="退出登录"
             >
               <LogOut className="w-4 h-4" />
@@ -160,19 +163,19 @@ export default function App() {
           </div>
         </div>
 
-        {/* Mobile Nav */}
-        <div className="md:hidden border-t border-stone-100 px-3 py-1.5 flex items-center gap-1 overflow-x-auto">
+        {/* Tablet & Mobile Nav */}
+        <div className="lg:hidden border-t border-stone-100 px-3 py-1.5 flex items-center gap-1.5 overflow-x-auto">
           {navItems.map((item) => (
             <button
               key={item.id}
               type="button"
               onClick={() => setTab(item.id)}
-              className={`shrink-0 px-3 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5 transition ${
-                tab === item.id ? 'bg-red-800 text-white' : 'text-stone-600'
+              className={`shrink-0 whitespace-nowrap px-3 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5 transition cursor-pointer ${
+                tab === item.id ? 'bg-red-800 text-white' : 'text-stone-600 hover:bg-stone-100'
               }`}
             >
               {item.icon}
-              {item.label}
+              <span>{item.label}</span>
             </button>
           ))}
         </div>

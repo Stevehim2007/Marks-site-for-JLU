@@ -992,7 +992,7 @@ app.get('/api/stats', requireAuth, (c) => {
   const masteryRow = db
     .prepare(`
       SELECT
-        COUNT(*) as touched,
+        SUM(CASE WHEN attempts > 0 THEN 1 ELSE 0 END) as touched,
         SUM(CASE WHEN mastery >= 2 THEN 1 ELSE 0 END) as mastered,
         SUM(CASE WHEN in_wrong_book = 1 THEN 1 ELSE 0 END) as wrong_total,
         SUM(CASE WHEN is_bookmarked = 1 THEN 1 ELSE 0 END) as bookmarked_total
@@ -1000,7 +1000,7 @@ app.get('/api/stats', requireAuth, (c) => {
       WHERE user_id = ?
     `)
     .get(user.id) as {
-    touched: number;
+    touched: number | null;
     mastered: number | null;
     wrong_total: number | null;
     bookmarked_total: number | null;
@@ -1312,7 +1312,7 @@ app.get('/api/admin/users', requireAdmin, (c) => {
   const rows = db
     .prepare(`
       SELECT u.id, u.username, u.display_name, u.role, u.invite_code_used, u.created_at,
-        (SELECT COUNT(*) FROM user_attempts a WHERE a.user_id = u.id) as attempt_count
+        (SELECT COUNT(*) FROM user_question_stats s WHERE s.user_id = u.id AND s.attempts > 0) as attempt_count
       FROM users u
       ORDER BY u.id ASC
     `)

@@ -101,12 +101,18 @@ export const StatsView: React.FC<Props> = ({
           <div className="bg-white rounded-2xl border border-stone-200/80 p-4 shadow-xs">
             <div className="text-xs text-stone-500 flex items-center gap-1.5">
               <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-              累计刷题 / 正确率
+              累计刷题（去重）/ 正确率
             </div>
             <div className="mt-2 text-2xl font-bold text-stone-900">
-              {stats.overview.totalAttempts}
-              <span className="text-sm font-normal text-stone-500 ml-2">{stats.overview.accuracy}%</span>
+              {stats.overview.touchedQuestions}
+              <span className="text-sm font-normal text-stone-500 ml-1">题</span>
+              <span className="text-sm font-normal text-emerald-700 ml-2">{stats.overview.accuracy}%</span>
             </div>
+            {stats.overview.totalAttempts > stats.overview.touchedQuestions && (
+              <div className="mt-1 text-[11px] text-stone-400">
+                共提交 {stats.overview.totalAttempts} 人次（同题重刷不重复计题数）
+              </div>
+            )}
           </div>
 
           <div className="bg-white rounded-2xl border border-stone-200/80 p-4 shadow-xs">
