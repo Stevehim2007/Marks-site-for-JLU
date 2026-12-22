@@ -8,13 +8,17 @@ export interface KnowledgePoint {
   seed_key: string;
   chapter: string;
   section: string;
+  parent_topic: string;
   title: string;
+  node_type: 'branch' | 'leaf';
   summary: string;
   key_terms: string[];
   mnemonics: string;
   pitfalls: string;
   exam_history: string;
   importance: number;
+  weight: number;
+  exam_hits: number;
   source_book: string;
   page_ref: string;
 }
@@ -33,6 +37,8 @@ export interface Question {
   hint: string;
   explanation: string;
   importance: number;
+  weight: number;
+  exam_hits: number;
   source: 'bank' | 'ai';
   source_book: string;
   page_ref: string;
@@ -115,13 +121,17 @@ export function initSchema(): void {
       seed_key TEXT NOT NULL UNIQUE,
       chapter TEXT NOT NULL,
       section TEXT NOT NULL DEFAULT '',
+      parent_topic TEXT NOT NULL DEFAULT '',
       title TEXT NOT NULL,
+      node_type TEXT NOT NULL DEFAULT 'leaf',
       summary TEXT NOT NULL,
       key_terms_json TEXT NOT NULL DEFAULT '[]',
       mnemonics TEXT NOT NULL DEFAULT '',
       pitfalls TEXT NOT NULL DEFAULT '',
       exam_history TEXT NOT NULL DEFAULT '',
       importance INTEGER NOT NULL DEFAULT 2,
+      weight INTEGER NOT NULL DEFAULT 0,
+      exam_hits INTEGER NOT NULL DEFAULT 0,
       source_book TEXT NOT NULL DEFAULT '',
       page_ref TEXT NOT NULL DEFAULT ''
     );
@@ -142,6 +152,8 @@ export function initSchema(): void {
       hint TEXT NOT NULL DEFAULT '',
       explanation TEXT NOT NULL DEFAULT '',
       importance INTEGER NOT NULL DEFAULT 2,
+      weight INTEGER NOT NULL DEFAULT 0,
+      exam_hits INTEGER NOT NULL DEFAULT 0,
       source TEXT NOT NULL DEFAULT 'bank' CHECK (source IN ('bank', 'ai')),
       source_book TEXT NOT NULL DEFAULT '',
       page_ref TEXT NOT NULL DEFAULT '',
@@ -198,7 +210,25 @@ export function initSchema(): void {
     );
   `);
 
+  ensureColumn('knowledge_points', 'parent_topic', "TEXT NOT NULL DEFAULT ''");
+  ensureColumn('knowledge_points', 'node_type', "TEXT NOT NULL DEFAULT 'leaf'");
+  ensureColumn('knowledge_points', 'weight', 'INTEGER NOT NULL DEFAULT 0');
+  ensureColumn('knowledge_points', 'exam_hits', 'INTEGER NOT NULL DEFAULT 0');
+  ensureColumn('questions', 'weight', 'INTEGER NOT NULL DEFAULT 0');
+  ensureColumn('questions', 'exam_hits', 'INTEGER NOT NULL DEFAULT 0');
+  db.exec(`
+    CREATE INDEX IF NOT EXISTS idx_kp_weight ON knowledge_points(weight DESC);
+    CREATE INDEX IF NOT EXISTS idx_q_weight ON questions(weight DESC);
+  `);
+
   bootstrapAdminAndInvite();
+}
+
+function ensureColumn(table: string, col: string, ddl: string): void {
+  const cols = db.prepare(`PRAGMA table_info(${table})`).all() as Array<{ name: string }>;
+  if (!cols.some((c) => c.name === col)) {
+    db.exec(`ALTER TABLE ${table} ADD COLUMN ${col} ${ddl}`);
+  }
 }
 
 function bootstrapAdminAndInvite(): void {
@@ -218,9 +248,9 @@ function bootstrapAdminAndInvite(): void {
 
   const inviteCount = (db.prepare(`SELECT COUNT(*) as c FROM invite_codes`).get() as { c: number }).c;
   if (inviteCount === 0) {
-    const initialCode = (process.env.INITIAL_INVITE_CODE || 'JLU-MARX-2026').trim().toUpperCase();
+    const initialCode = (process.env.INITIAL_INVITE_CODE || 'JLU-MARX-2026').trim();
     db.prepare(`INSERT INTO invite_codes (code, note, max_uses, used_count, is_active, created_by) VALUES (?, ?, ?, 0, 1, ?)`)
-      .run(initialCode, '初始测试邀请码（可在管理后台修改或停用）', 50, adminId);
+      .run(initialCode, '初始邀请码（可在管理后台修改或停用）', 500, adminId);
     console.log(`[init] Created initial invite code: ${initialCode}`);
   }
 }
@@ -236,43 +266,61 @@ export function seedDataFiles(): { knowledgeCount: number; questionCount: number
     const raw = JSON.parse(fs.readFileSync(kpFile, 'utf-8')) as Array<Record<string, unknown>>;
     const upsertKp = db.prepare(`
       INSERT INTO knowledge_points (
-        seed_key, chapter, section, title, summary, key_terms_json,
-        mnemonics, pitfalls, exam_history, importance, source_book, page_ref
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        seed_key, chapter, section, parent_topic, title, node_type, summary, key_terms_json,
+        mnemonics, pitfalls, exam_history, importance, weight, exam_hits, source_book, page_ref
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       ON CONFLICT(seed_key) DO UPDATE SET
         chapter=excluded.chapter,
         section=excluded.section,
+        parent_topic=excluded.parent_topic,
         title=excluded.title,
+        node_type=excluded.node_type,
         summary=excluded.summary,
         key_terms_json=excluded.key_terms_json,
         mnemonics=excluded.mnemonics,
         pitfalls=excluded.pitfalls,
         exam_history=excluded.exam_history,
         importance=excluded.importance,
+        weight=MAX(knowledge_points.weight, excluded.weight),
+        exam_hits=MAX(knowledge_points.exam_hits, excluded.exam_hits),
         source_book=excluded.source_book,
         page_ref=excluded.page_ref
     `);
 
     db.exec('BEGIN');
     try {
+      const validKeys = new Set<string>();
       for (const item of raw) {
         const seedKey = String(item.seed_key || '');
         if (!seedKey) continue;
+        validKeys.add(seedKey);
         upsertKp.run(
           seedKey,
           String(item.chapter || '导论'),
           String(item.section || ''),
+          String(item.parent_topic || ''),
           String(item.title || ''),
+          item.node_type === 'branch' ? 'branch' : 'leaf',
           String(item.summary || ''),
           JSON.stringify(Array.isArray(item.key_terms) ? item.key_terms : []),
           String(item.mnemonics || ''),
           String(item.pitfalls || ''),
           String(item.exam_history || ''),
           Number(item.importance || 2),
+          Number(item.weight || 0),
+          Number(item.exam_hits || 0),
           String(item.source_book || ''),
           String(item.page_ref || ''),
         );
         knowledgeCount++;
+      }
+      // Remove superseded coarse Pass-1 knowledge nodes not present in current seed
+      const existingKp = db.prepare(`SELECT id, seed_key FROM knowledge_points`).all() as Array<{ id: number; seed_key: string }>;
+      const delKp = db.prepare(`DELETE FROM knowledge_points WHERE id = ?`);
+      for (const row of existingKp) {
+        if (!validKeys.has(row.seed_key)) {
+          delKp.run(row.id);
+        }
       }
       db.exec('COMMIT');
     } catch (err) {
@@ -287,8 +335,8 @@ export function seedDataFiles(): { knowledgeCount: number; questionCount: number
       INSERT INTO questions (
         seed_key, type, chapter, section, topic, prompt, blanks_json,
         answer_points_json, full_answer, hint, explanation, importance,
-        source, source_book, page_ref
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'bank', ?, ?)
+        weight, exam_hits, source, source_book, page_ref
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'bank', ?, ?)
       ON CONFLICT(seed_key) DO UPDATE SET
         type=excluded.type,
         chapter=excluded.chapter,
@@ -301,6 +349,8 @@ export function seedDataFiles(): { knowledgeCount: number; questionCount: number
         hint=excluded.hint,
         explanation=excluded.explanation,
         importance=excluded.importance,
+        weight=MAX(questions.weight, excluded.weight),
+        exam_hits=MAX(questions.exam_hits, excluded.exam_hits),
         source_book=excluded.source_book,
         page_ref=excluded.page_ref
     `);
@@ -324,6 +374,8 @@ export function seedDataFiles(): { knowledgeCount: number; questionCount: number
           String(item.hint || ''),
           String(item.explanation || ''),
           Number(item.importance || 2),
+          Number(item.weight || 0),
+          Number(item.exam_hits || 0),
           String(item.source_book || ''),
           String(item.page_ref || ''),
         );
@@ -354,6 +406,8 @@ export function mapQuestionRow(row: Record<string, unknown>): Question {
     hint: String(row.hint || ''),
     explanation: String(row.explanation || ''),
     importance: Number(row.importance || 2),
+    weight: Number(row.weight || 0),
+    exam_hits: Number(row.exam_hits || 0),
     source: row.source === 'ai' ? 'ai' : 'bank',
     source_book: String(row.source_book || ''),
     page_ref: String(row.page_ref || ''),
@@ -368,13 +422,17 @@ export function mapKnowledgeRow(row: Record<string, unknown>): KnowledgePoint {
     seed_key: String(row.seed_key || ''),
     chapter: String(row.chapter || ''),
     section: String(row.section || ''),
+    parent_topic: String(row.parent_topic || ''),
     title: String(row.title || ''),
+    node_type: row.node_type === 'branch' ? 'branch' : 'leaf',
     summary: String(row.summary || ''),
     key_terms: safeJsonArray(row.key_terms_json),
     mnemonics: String(row.mnemonics || ''),
     pitfalls: String(row.pitfalls || ''),
     exam_history: String(row.exam_history || ''),
     importance: Number(row.importance || 2),
+    weight: Number(row.weight || 0),
+    exam_hits: Number(row.exam_hits || 0),
     source_book: String(row.source_book || ''),
     page_ref: String(row.page_ref || ''),
   };

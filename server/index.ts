@@ -248,16 +248,24 @@ app.get('/api/questions/random', requireAuth, (c) => {
 
   const where = conditions.length ? `WHERE ${conditions.join(' AND ')}` : '';
   const orderClause =
-    priority === 'smart'
+    priority === 'weighted'
       ? `ORDER BY
-           CASE
-             WHEN COALESCE(s.wrong_count, 0) > COALESCE(s.correct_count, 0) THEN 0
-             WHEN COALESCE(s.attempts, 0) = 0 THEN 1
-             WHEN COALESCE(s.mastery, 0) < 2 THEN 2
-             ELSE 3
-           END ASC,
+           q.weight DESC,
+           q.importance DESC,
+           CASE WHEN COALESCE(s.mastery, 0) < 2 THEN 0 ELSE 1 END ASC,
            RANDOM()`
-      : 'ORDER BY RANDOM()';
+      : priority === 'smart'
+        ? `ORDER BY
+             CASE
+               WHEN COALESCE(s.wrong_count, 0) > COALESCE(s.correct_count, 0) THEN 0
+               WHEN COALESCE(s.attempts, 0) = 0 THEN 1
+               WHEN COALESCE(s.mastery, 0) < 2 THEN 2
+               ELSE 3
+             END ASC,
+             q.weight DESC,
+             q.importance DESC,
+             RANDOM()`
+        : 'ORDER BY RANDOM()';
 
   const sql = `
     SELECT q.*,
@@ -342,7 +350,7 @@ app.get('/api/questions', requireAuth, (c) => {
       FROM questions q
       LEFT JOIN user_question_stats s ON s.question_id = q.id AND s.user_id = ?
       ${where}
-      ORDER BY q.importance DESC, q.id ASC
+      ORDER BY q.weight DESC, q.importance DESC, q.id ASC
       LIMIT ? OFFSET ?
     `)
     .all(user.id, ...params, pageSize, offset) as Record<string, unknown>[];
@@ -559,14 +567,14 @@ app.get('/api/knowledge', requireAuth, (c) => {
     params.push(importance);
   }
   if (keyword) {
-    conditions.push('(title LIKE ? OR summary LIKE ? OR mnemonics LIKE ? OR pitfalls LIKE ? OR key_terms_json LIKE ?)');
+    conditions.push('(title LIKE ? OR parent_topic LIKE ? OR section LIKE ? OR summary LIKE ? OR mnemonics LIKE ? OR pitfalls LIKE ? OR key_terms_json LIKE ?)');
     const like = `%${keyword}%`;
-    params.push(like, like, like, like, like);
+    params.push(like, like, like, like, like, like, like);
   }
 
   const where = conditions.length ? `WHERE ${conditions.join(' AND ')}` : '';
   const rows = db
-    .prepare(`SELECT * FROM knowledge_points ${where} ORDER BY importance DESC, id ASC LIMIT 300`)
+    .prepare(`SELECT * FROM knowledge_points ${where} ORDER BY weight DESC, importance DESC, id ASC LIMIT 2000`)
     .all(...params) as Record<string, unknown>[];
 
   return c.json({ items: rows.map(mapKnowledgeRow) });

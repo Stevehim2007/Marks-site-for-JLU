@@ -505,7 +505,8 @@ export const PracticeView: React.FC<Props> = ({
                 }}
                 className="w-full rounded-xl border border-stone-300 bg-stone-50/70 px-3 py-2 text-sm focus:border-red-700 outline-none"
               >
-                <option value="smart">智能优先（错题 / 未做优先）</option>
+                <option value="smart">智能优先（错题 / 高权重 / 未做优先）</option>
+                <option value="weighted">按考试权重优先（真题高频先考）</option>
                 <option value="high">仅高频 / 必考重点</option>
                 <option value="wrong">仅我的错题本</option>
                 <option value="unmastered">仅未掌握题目</option>
@@ -595,6 +596,11 @@ export const PracticeView: React.FC<Props> = ({
                 <span className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-amber-100 text-amber-900 text-xs font-medium">
                   <Flame className="w-3.5 h-3.5 text-amber-600" />
                   高频必考
+                </span>
+              )}
+              {(question.weight ?? 0) > 0 && (
+                <span className="px-2 py-1 rounded-lg bg-rose-100 text-rose-900 text-xs font-semibold">
+                  权重 +{question.weight}
                 </span>
               )}
               {question.page_ref && (

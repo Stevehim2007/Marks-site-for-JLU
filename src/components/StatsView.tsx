@@ -220,6 +220,11 @@ export const StatsView: React.FC<Props> = ({ chapters, onStartFilteredPractice }
                       <Flame className="w-3 h-3" /> 高频
                     </span>
                   )}
+                  {(q.weight ?? 0) > 0 && (
+                    <span className="px-1.5 py-0.5 rounded bg-rose-100 text-rose-900 font-semibold">
+                      权重 +{q.weight}
+                    </span>
+                  )}
                   {q.userStats && q.userStats.wrong > 0 && (
                     <span className="text-red-700">错 {q.userStats.wrong} 次</span>
                   )}

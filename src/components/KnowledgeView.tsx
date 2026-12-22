@@ -119,9 +119,22 @@ export const KnowledgeView: React.FC<Props> = ({ chapters, onPracticeKnowledgeWi
                       {kp.chapter}
                     </span>
                     {kp.section && <span className="text-stone-400">{kp.section}</span>}
+                    {kp.parent_topic && kp.parent_topic !== kp.title && (
+                      <span className="text-stone-500">› {kp.parent_topic}</span>
+                    )}
+                    {kp.node_type === 'branch' && (
+                      <span className="px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-800 font-medium">
+                        树状要点 · 必背默写
+                      </span>
+                    )}
                     {kp.importance >= 3 && (
                       <span className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-md bg-amber-100 text-amber-900 font-medium">
                         <Flame className="w-3 h-3" /> 高频必考
+                      </span>
+                    )}
+                    {(kp.weight ?? 0) > 0 && (
+                      <span className="px-2 py-0.5 rounded-md bg-rose-100 text-rose-900 font-semibold">
+                        权重 +{kp.weight}
                       </span>
                     )}
                     {kp.page_ref && (

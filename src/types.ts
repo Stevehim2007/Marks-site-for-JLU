@@ -47,6 +47,8 @@ export interface QuestionItem {
   hint: string;
   explanation: string;
   importance: number;
+  weight?: number;
+  exam_hits?: number;
   source?: 'bank' | 'ai';
   source_book: string;
   page_ref: string;
@@ -57,13 +59,17 @@ export interface KnowledgeItem {
   id: number;
   chapter: string;
   section: string;
+  parent_topic?: string;
   title: string;
+  node_type?: 'branch' | 'leaf';
   summary: string;
   key_terms: string[];
   mnemonics: string;
   pitfalls: string;
   exam_history: string;
   importance: number;
+  weight?: number;
+  exam_hits?: number;
   source_book: string;
   page_ref: string;
 }
