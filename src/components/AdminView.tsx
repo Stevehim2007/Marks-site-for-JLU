@@ -89,7 +89,7 @@ export const AdminView: React.FC = () => {
   return (
     <div className="space-y-6">
       {/* Create Invite Code */}
-      <div className="bg-white rounded-2xl border border-zinc-200/80 shadow-xs p-5 sm:p-6 space-y-4">
+      <div className="glass-panel rounded-3xl p-5 sm:p-6 space-y-4">
         <div className="flex items-center gap-2 font-bold text-zinc-900">
           <KeyRound className="w-5 h-5 text-rose-700" />
           生成注册邀请码
@@ -238,7 +238,7 @@ export const AdminView: React.FC = () => {
       </div>
 
       {/* Users Table */}
-      <div className="bg-white rounded-2xl border border-zinc-200/80 shadow-xs p-5 sm:p-6 space-y-4">
+      <div className="glass-panel rounded-3xl p-5 sm:p-6 space-y-4">
         <div className="flex items-center gap-2 font-bold text-zinc-900">
           <Users className="w-5 h-5 text-rose-700" />
           已注册用户（{users.length}）

@@ -258,7 +258,7 @@ export const AiSettingsView: React.FC<Props> = ({ user, chapters }) => {
       </div>
 
       {/* Scope Switcher */}
-      <div className="bg-white rounded-2xl border border-zinc-200/80 shadow-xs p-5 sm:p-6 space-y-5">
+      <div className="glass-panel rounded-3xl p-5 sm:p-6 space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2">
             {user.role === 'admin' && (

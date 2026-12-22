@@ -6,6 +6,7 @@ import {
   Cpu,
   Eye,
   Flame,
+  Layers,
   Lightbulb,
   Loader2,
   Pencil,
@@ -26,7 +27,6 @@ import {
   BlurFade,
   BorderBeam,
   ExamRefsPopover,
-  MagicCard,
   MagicDisclosure,
   MagicTabs,
   ShimmerButton,
@@ -34,6 +34,16 @@ import {
 } from './magicui';
 
 const PREFS_STORAGE_KEY = 'jlu_marx_practice_prefs_v1';
+
+const PRIORITY_OPTIONS = [
+  { id: 'smart', label: '智能优先' },
+  { id: 'weighted', label: '权重优先' },
+  { id: 'high', label: '高频必考' },
+  { id: 'wrong', label: '错题本' },
+  { id: 'unmastered', label: '未掌握' },
+  { id: 'bookmarked', label: '收藏夹' },
+  { id: 'all', label: '纯随机' },
+] as const;
 
 function loadSavedPracticePrefs(): {
   sourceMode: 'bank' | 'ai';
@@ -118,7 +128,6 @@ export const PracticeView: React.FC<Props> = ({
 
   const blankRefs = useRef<Array<HTMLInputElement | null>>([]);
 
-  // Handle jump from Knowledge/Stats view
   useEffect(() => {
     if (!initialFilter) return;
     const nextMode = initialFilter.mode || 'bank';
@@ -145,7 +154,6 @@ export const PracticeView: React.FC<Props> = ({
     }
   }, [initialFilter]);
 
-  // Persist filter preferences across reloads
   useEffect(() => {
     try {
       localStorage.setItem(
@@ -153,11 +161,10 @@ export const PracticeView: React.FC<Props> = ({
         JSON.stringify({ sourceMode, chapter, qType, priority }),
       );
     } catch {
-      // ignore storage errors
+      // ignore
     }
   }, [sourceMode, chapter, qType, priority]);
 
-  // Initial load on first mount
   useEffect(() => {
     if (!question && !initialFilter && sourceMode === 'bank') {
       void fetchBankQuestion({ chapter, type: qType, priority, resetSeen: true });
@@ -177,7 +184,7 @@ export const PracticeView: React.FC<Props> = ({
     setSavedAiId(null);
     setWrongRemovedNotice('');
     if (q?.type === 'cloze') {
-      setTimeout(() => blankRefs.current[0]?.focus(), 50);
+      setTimeout(() => blankRefs.current[0]?.focus(), 60);
     }
   }
 
@@ -363,7 +370,7 @@ export const PracticeView: React.FC<Props> = ({
         );
       }
     } catch {
-      // ignore non-blocking stat error
+      // ignore
     }
   }
 
@@ -437,7 +444,7 @@ export const PracticeView: React.FC<Props> = ({
     const blankCount = Math.max(q.blanks.length, parts.length - 1);
 
     return (
-      <div className="text-lg sm:text-[19px] leading-[2.1] text-zinc-900 font-normal">
+      <div className="text-lg sm:text-[21px] leading-[2.2] text-neutral-900 font-normal tracking-[-0.01em]">
         {parts.map((part, idx) => (
           <React.Fragment key={idx}>
             <span>{part}</span>
@@ -467,16 +474,16 @@ export const PracticeView: React.FC<Props> = ({
                   }}
                   style={{ width: `${Math.max(8, Math.min(22, (q.blanks[idx]?.length || 6) * 1.6 + 3))}ch` }}
                   placeholder={`空 ${idx + 1}`}
-                  className={`cloze-input px-2 py-0.5 text-center rounded-t-md font-medium text-base sm:text-lg ${
+                  className={`cloze-input px-2.5 py-0.5 text-center rounded-lg font-medium text-base sm:text-lg ${
                     clozeResult
                       ? clozeResult.blankResults[idx]
                         ? '!bg-emerald-50 !border-emerald-600 text-emerald-800'
                         : '!bg-rose-50 !border-rose-600 text-rose-800 line-through'
-                      : 'text-zinc-950'
+                      : 'text-neutral-950'
                   }`}
                 />
                 {clozeResult && !clozeResult.blankResults[idx] && (
-                  <span className="ml-1.5 px-2 py-0.5 rounded-md bg-emerald-50 ring-1 ring-emerald-200 text-emerald-800 text-sm font-medium">
+                  <span className="ml-1.5 px-2.5 py-0.5 rounded-full bg-emerald-50 ring-1 ring-emerald-200 text-emerald-800 text-sm font-medium">
                     {q.blanks[idx]}
                   </span>
                 )}
@@ -489,61 +496,28 @@ export const PracticeView: React.FC<Props> = ({
   }
 
   return (
-    <div className="space-y-4">
-      {/* Mode Switch & Filters */}
-      <MagicCard className="p-4 sm:p-5 space-y-4" gradientFrom="#fb7185" gradientTo="#f59e0b">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <MagicTabs
-            items={[
-              { id: 'bank', label: '题库随机抽题', icon: <Shuffle className="w-3.5 h-3.5" /> },
-              { id: 'ai', label: 'AI 持久记忆出题', icon: <Sparkles className="w-3.5 h-3.5" /> },
-            ]}
-            activeId={sourceMode}
-            onChange={(m) => {
-              setSourceMode(m);
-              if (m === 'bank') {
-                setTargetKnowledge(null);
-                void fetchBankQuestion({ resetSeen: true });
-              }
-            }}
-            itemClassName="px-3.5 py-1.5 text-xs sm:text-sm"
-            layoutPrefix="magic-practice-mode"
-          />
-
-          <ShimmerButton
-            disabled={loading}
-            onClick={() => (sourceMode === 'bank' ? void fetchBankQuestion() : void fetchAiBatch())}
-          >
-            {loading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RefreshCw className="w-3.5 h-3.5" />}
-            {sourceMode === 'bank' ? '换一道随机题' : '让 AI 现场出题'}
-          </ShimmerButton>
-        </div>
-
-        {/* Filter Controls */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <div>
-            <label className="block text-[11px] font-medium text-neutral-500 mb-1">章节范围</label>
-            <select
-              value={chapter}
-              onChange={(e) => {
-                const v = e.target.value;
-                setChapter(v);
-                setTargetKnowledge(null);
-                if (sourceMode === 'bank') void fetchBankQuestion({ chapter: v, resetSeen: true });
+    <div className="space-y-5">
+      {/* Floating Glass Studio Command Ribbon */}
+      <div className="glass-panel rounded-3xl p-4 sm:p-5 space-y-3.5">
+        <div className="flex flex-wrap items-center justify-between gap-2.5">
+          <div className="flex flex-wrap items-center gap-2">
+            <MagicTabs
+              items={[
+                { id: 'bank', label: '题库抽背', icon: <Shuffle className="w-3.5 h-3.5" /> },
+                { id: 'ai', label: 'AI 出题', icon: <Sparkles className="w-3.5 h-3.5" /> },
+              ]}
+              activeId={sourceMode}
+              onChange={(m) => {
+                setSourceMode(m);
+                if (m === 'bank') {
+                  setTargetKnowledge(null);
+                  void fetchBankQuestion({ resetSeen: true });
+                }
               }}
-              className="w-full rounded-xl magic-input px-3 py-2 text-xs sm:text-sm text-neutral-800"
-            >
-              <option value="all">全部章节（全书随机）</option>
-              {chapters.map((ch) => (
-                <option key={ch.name} value={ch.name}>
-                  {ch.name}（{ch.totalQuestions}题）
-                </option>
-              ))}
-            </select>
-          </div>
+              darkIndicator
+              layoutPrefix="studio-mode"
+            />
 
-          <div>
-            <label className="block text-[11px] font-medium text-neutral-500 mb-1">提问方式</label>
             <MagicTabs
               items={[
                 { id: 'all', label: '混合' },
@@ -555,60 +529,95 @@ export const PracticeView: React.FC<Props> = ({
                 setQType(val);
                 if (sourceMode === 'bank') void fetchBankQuestion({ type: val, resetSeen: true });
               }}
-              className="w-full"
-              itemClassName="flex-1 py-1.5"
-              layoutPrefix="magic-qtype-filter"
+              layoutPrefix="studio-qtype"
             />
           </div>
 
-          <div>
-            <label className="block text-[11px] font-medium text-neutral-500 mb-1">
-              {sourceMode === 'bank' ? '抽题策略' : '出题侧重（可选）'}
-            </label>
-            {sourceMode === 'bank' ? (
-              <select
-                value={priority}
-                onChange={(e) => {
-                  const v = e.target.value;
-                  setPriority(v);
-                  void fetchBankQuestion({ priority: v, resetSeen: true });
-                }}
-                className="w-full rounded-xl magic-input px-3 py-2 text-xs sm:text-sm text-neutral-800"
-              >
-                <option value="smart">智能优先（错题 / 高权重 / 未做优先）</option>
-                <option value="weighted">按考试权重优先（真题高频先考）</option>
-                <option value="high">仅高频 / 必考重点</option>
-                <option value="wrong">仅我的错题本</option>
-                <option value="unmastered">仅未掌握题目</option>
-                <option value="bookmarked">仅我的收藏夹</option>
-                <option value="all">全库纯随机</option>
-              </select>
-            ) : (
-              <input
-                type="text"
-                value={customFocus}
-                onChange={(e) => setCustomFocus(e.target.value)}
-                placeholder="如：易混概念对比 / 论述题要点"
-                className="w-full rounded-xl magic-input px-3 py-2 text-xs sm:text-sm"
-              />
-            )}
+          <ShimmerButton
+            disabled={loading}
+            onClick={() => (sourceMode === 'bank' ? void fetchBankQuestion() : void fetchAiBatch())}
+          >
+            {loading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RefreshCw className="w-3.5 h-3.5" />}
+            {sourceMode === 'bank' ? '换一道随机题' : '让 AI 现场出题'}
+          </ShimmerButton>
+        </div>
+
+        {/* Flowing Strategy Pill Rail + Chapter Capsule */}
+        <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-neutral-200/60">
+          <div className="relative inline-flex items-center">
+            <Layers className="w-3.5 h-3.5 text-neutral-400 absolute left-3 pointer-events-none" />
+            <select
+              value={chapter}
+              onChange={(e) => {
+                const v = e.target.value;
+                setChapter(v);
+                setTargetKnowledge(null);
+                if (sourceMode === 'bank') void fetchBankQuestion({ chapter: v, resetSeen: true });
+              }}
+              className="rounded-full magic-input pl-8 pr-7 py-1.5 text-xs font-medium text-neutral-800 max-w-[230px] sm:max-w-[260px] truncate cursor-pointer"
+            >
+              <option value="all">全部章节（全书随机）</option>
+              {chapters.map((ch) => (
+                <option key={ch.name} value={ch.name}>
+                  {ch.name}（{ch.totalQuestions}）
+                </option>
+              ))}
+            </select>
           </div>
+
+          {sourceMode === 'bank' ? (
+            <div className="flex flex-wrap items-center gap-1">
+              {PRIORITY_OPTIONS.map((opt) => {
+                const active = priority === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => {
+                      setPriority(opt.id);
+                      void fetchBankQuestion({ priority: opt.id, resetSeen: true });
+                    }}
+                    className={`relative px-3 py-1.5 rounded-full text-xs font-medium transition-colors cursor-pointer ${
+                      active ? 'text-white' : 'text-neutral-600 hover:text-neutral-950 hover:bg-neutral-900/[0.04]'
+                    }`}
+                  >
+                    {active && (
+                      <motion.span
+                        layoutId="studio-priority-pill"
+                        transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+                        className="absolute inset-0 -z-10 rounded-full bg-gradient-to-r from-neutral-900 via-neutral-800 to-rose-900 shadow-xs"
+                      />
+                    )}
+                    {opt.label}
+                  </button>
+                );
+              })}
+            </div>
+          ) : (
+            <input
+              type="text"
+              value={customFocus}
+              onChange={(e) => setCustomFocus(e.target.value)}
+              placeholder="出题侧重（可选，如：易混概念对比 / 论述题要点）"
+              className="flex-1 min-w-[200px] rounded-full magic-input px-3.5 py-1.5 text-xs"
+            />
+          )}
         </div>
 
         {sourceMode === 'ai' && (
-          <div className="flex flex-wrap items-center justify-between gap-2 pt-2 text-xs text-neutral-600 border-t border-neutral-100">
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-2 text-xs text-neutral-600 border-t border-neutral-200/50">
             <div className="flex items-center gap-2 flex-wrap">
-              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-neutral-100 text-neutral-700 border border-neutral-200 font-medium text-[11px]">
-                <Cpu className="w-3.5 h-3.5 text-neutral-500" />
-                {aiMeta?.mode || '点击「让 AI 现场出题」即可从本地持久知识库或云端缓存实时出题'}
+              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/80 text-neutral-700 border border-neutral-200/80 font-medium text-[11px]">
+                <Cpu className="w-3.5 h-3.5 text-rose-500" />
+                {aiMeta?.mode || '点击「让 AI 现场出题」即可基于持久化双教材知识库实时出题'}
               </span>
               {aiMeta && aiMeta.cachedTokens > 0 && (
-                <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 font-mono text-[11px]">
+                <span className="px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 font-mono text-[11px]">
                   命中缓存 {aiMeta.cachedTokens.toLocaleString()} tokens
                 </span>
               )}
               {targetKnowledge && (
-                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-neutral-900 text-neutral-100 text-[11px]">
+                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-neutral-900 text-white text-[11px]">
                   定向考点：{targetKnowledge.title}
                   <button
                     type="button"
@@ -620,77 +629,83 @@ export const PracticeView: React.FC<Props> = ({
                 </span>
               )}
             </div>
-            {aiQueue.length > 0 && <span className="text-neutral-400 font-mono text-[11px]">本批还剩 {aiQueue.length} 道待练</span>}
+            {aiQueue.length > 0 && <span className="text-neutral-400 font-mono text-[11px]">本批还剩 {aiQueue.length} 题</span>}
           </div>
         )}
-      </MagicCard>
+      </div>
 
       {/* Error Banner */}
       {error && (
-        <div className="rounded-2xl bg-rose-50 border border-rose-200 p-4 text-xs sm:text-sm text-rose-800 flex items-center justify-between">
+        <div className="glass-panel rounded-2xl border-rose-200/90 bg-rose-50/80 p-4 text-xs sm:text-sm text-rose-800 flex items-center justify-between">
           <span>{error}</span>
           <ShimmerButton
             onClick={() => (sourceMode === 'bank' ? void fetchBankQuestion({ resetSeen: true }) : void fetchAiBatch())}
-            className="px-3 py-1 text-xs"
+            className="px-3.5 py-1.5 text-xs"
           >
             重试
           </ShimmerButton>
         </div>
       )}
 
-      {/* Main Question Card */}
+      {/* Centerpiece Liquid-Glass Stage Card */}
       {loading ? (
-        <div className="rounded-2xl border border-neutral-200/85 bg-white p-14 flex flex-col items-center justify-center text-neutral-500 shadow-xs">
-          <Loader2 className="w-6 h-6 animate-spin text-rose-600 mb-3" />
-          <p className="text-xs font-mono">{sourceMode === 'ai' ? 'AI 正在结合马原知识库为您命制题目...' : '正在抽取题目...'}</p>
+        <div className="glass-panel rounded-3xl p-16 flex flex-col items-center justify-center text-neutral-500">
+          <div className="relative flex h-11 w-11 items-center justify-center rounded-full bg-neutral-950/5 mb-3">
+            <Loader2 className="w-5 h-5 animate-spin text-rose-600" />
+          </div>
+          <p className="text-xs font-mono tracking-wide text-neutral-500">
+            {sourceMode === 'ai' ? 'AI 正在结合马原知识库为您命制题目...' : '正在抽取下一道题...'}
+          </p>
         </div>
       ) : question ? (
         <AnimatePresence mode="wait">
           <motion.div
-            key={`${question.id ?? 'ai'}-${question.prompt.slice(0, 24)}`}
-            initial={{ opacity: 0, y: 8 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -6 }}
-            transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
-            className="relative rounded-2xl border border-neutral-200/90 bg-white shadow-[0_4px_20px_rgba(0,0,0,0.03)]"
+            key={`${question.id ?? 'ai'}-${question.prompt.slice(0, 28)}`}
+            initial={{ opacity: 0, x: 22, filter: 'blur(6px)' }}
+            animate={{ opacity: 1, x: 0, filter: 'blur(0px)' }}
+            exit={{ opacity: 0, x: -22, filter: 'blur(4px)' }}
+            transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
+            className="relative rounded-3xl glass-panel"
           >
+            {/* Luminous Flowing BorderBeam */}
             <div className="pointer-events-none absolute inset-0 overflow-hidden rounded-[inherit]">
               <BorderBeam
-                size={100}
-                duration={question.weight && question.weight >= 3 ? 6 : 10}
+                size={165}
+                duration={question.weight && question.weight >= 3 ? 6 : 9}
                 colorFrom="#f59e0b"
-                colorTo="#e11d48"
+                colorMid="#e11d48"
+                colorTo="#6366f1"
               />
             </div>
 
-            {/* Card Header */}
-            <div className="relative z-20 px-5 sm:px-7 py-3.5 bg-neutral-50/80 border-b border-neutral-200/70 rounded-t-2xl flex flex-wrap items-center justify-between gap-2">
+            {/* Stage Top Meta Bar */}
+            <div className="relative z-20 px-5 sm:px-8 py-4 border-b border-neutral-200/60 flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap items-center gap-1.5">
                 <span
                   className={`px-2.5 py-0.5 rounded-full text-[11px] font-medium ${
                     question.type === 'cloze'
-                      ? 'bg-neutral-950 text-white'
-                      : 'bg-gradient-to-r from-rose-50 to-amber-50 text-rose-800 ring-1 ring-rose-200/80'
+                      ? 'bg-neutral-950 text-white shadow-xs'
+                      : 'bg-gradient-to-r from-rose-500/12 to-amber-500/15 text-rose-800 ring-1 ring-rose-500/20'
                   }`}
                 >
                   {question.type === 'cloze' ? '填空抽测' : '要点默写'}
                 </span>
-                <span className="px-2.5 py-0.5 rounded-full bg-white border border-neutral-200 text-neutral-700 text-[11px] font-medium">
+                <span className="px-2.5 py-0.5 rounded-full bg-white/80 border border-neutral-200/80 text-neutral-700 text-[11px] font-medium">
                   {question.chapter}
                 </span>
                 {question.importance >= 3 && (
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-50 border border-amber-200/80 text-amber-800 text-[11px] font-medium">
+                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-amber-500/10 text-amber-800 ring-1 ring-amber-500/20 text-[11px] font-medium">
                     <Flame className="w-3 h-3 text-amber-600" />
                     高频必考
                   </span>
                 )}
                 {(question.weight ?? 0) > 0 && (
-                  <span className="px-2 py-0.5 rounded-full bg-rose-50 border border-rose-200/80 text-rose-700 font-mono text-[11px] font-semibold tabular-nums">
+                  <span className="px-2.5 py-0.5 rounded-full bg-rose-500/10 text-rose-700 ring-1 ring-rose-500/20 font-mono text-[11px] font-semibold tabular-nums">
                     权重 +{question.weight}
                   </span>
                 )}
                 {question.page_ref && (
-                  <span className="text-[11px] font-mono text-neutral-400">{question.page_ref}</span>
+                  <span className="text-[11px] font-mono text-neutral-400 ml-0.5">{question.page_ref}</span>
                 )}
                 <ExamRefsPopover refs={question.exam_refs} />
               </div>
@@ -700,7 +715,7 @@ export const PracticeView: React.FC<Props> = ({
                   <ShinyButton
                     disabled={savingAi || Boolean(savedAiId)}
                     onClick={saveAiQuestionToBank}
-                    className="px-2.5 py-1.5 text-xs"
+                    className="px-3 py-1.5 text-xs"
                   >
                     <PlusCircle className="w-3.5 h-3.5" />
                     {savedAiId ? '已入库' : savingAi ? '保存中...' : '收入公共题库'}
@@ -711,19 +726,19 @@ export const PracticeView: React.FC<Props> = ({
                     <button
                       type="button"
                       onClick={() => setEditing(true)}
-                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full border border-neutral-200 bg-white hover:border-neutral-300 text-neutral-600 hover:text-neutral-950 text-xs font-medium transition cursor-pointer"
+                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-white/80 border border-neutral-200/80 hover:border-neutral-300 text-neutral-600 hover:text-neutral-950 text-xs font-medium transition cursor-pointer"
                       title="编辑本题内容与答案"
                     >
                       <Pencil className="w-3.5 h-3.5" />
-                      编辑本题
+                      编辑
                     </button>
                     <button
                       type="button"
                       onClick={toggleBookmark}
                       className={`p-1.5 rounded-full border transition cursor-pointer ${
                         question.userStats?.bookmarked
-                          ? 'bg-amber-50 border-amber-300 text-amber-600'
-                          : 'bg-white border-neutral-200 text-neutral-400 hover:text-neutral-900'
+                          ? 'bg-amber-50 border-amber-300 text-amber-500 shadow-xs'
+                          : 'bg-white/80 border-neutral-200/80 text-neutral-400 hover:text-neutral-900'
                       }`}
                       title={question.userStats?.bookmarked ? '取消收藏' : '加入收藏'}
                     >
@@ -734,11 +749,15 @@ export const PracticeView: React.FC<Props> = ({
               </div>
             </div>
 
-            {/* Card Body */}
-            <div className="relative z-10 p-5 sm:p-7 space-y-5">
+            {/* Stage Content Area */}
+            <div className="relative z-10 p-6 sm:p-9 space-y-6">
               {question.topic && (
-                <div className="text-xs font-medium text-neutral-500 tracking-wide">
-                  考点：{question.section ? `${question.section} · ` : ''}{question.topic}
+                <div className="inline-flex items-center gap-1.5 text-xs font-medium text-neutral-500">
+                  <span className="h-1.5 w-1.5 rounded-full bg-gradient-to-r from-rose-500 to-amber-500" />
+                  <span>
+                    {question.section ? `${question.section} · ` : ''}
+                    {question.topic}
+                  </span>
                 </div>
               )}
 
@@ -758,7 +777,7 @@ export const PracticeView: React.FC<Props> = ({
                         {showHint ? '收起提示' : '查看巧记 / 提示'}
                       </button>
                       <MagicDisclosure open={showHint}>
-                        <div className="mt-2 rounded-xl bg-amber-50/70 border border-amber-200/80 px-3.5 py-2.5 text-xs sm:text-sm text-amber-950">
+                        <div className="mt-2.5 rounded-2xl bg-amber-50/75 border border-amber-200/70 px-4 py-3 text-xs sm:text-sm text-amber-950">
                           {question.hint}
                         </div>
                       </MagicDisclosure>
@@ -766,8 +785,8 @@ export const PracticeView: React.FC<Props> = ({
                   )}
 
                   {!clozeResult ? (
-                    <div className="flex flex-wrap items-center gap-2.5 pt-1">
-                      <ShimmerButton onClick={submitCloze} className="px-5 py-2.5">
+                    <div className="flex flex-wrap items-center gap-3 pt-2">
+                      <ShimmerButton onClick={submitCloze} className="px-6 py-2.5">
                         提交核对（Enter）
                       </ShimmerButton>
                       <ShinyButton
@@ -775,22 +794,21 @@ export const PracticeView: React.FC<Props> = ({
                           setBlankInputs(question.blanks.map(() => ''));
                           void submitCloze();
                         }}
-                        className="px-4 py-2.5"
                       >
                         直接看答案
                       </ShinyButton>
                     </div>
                   ) : (
                     <motion.div
-                      initial={{ opacity: 0, y: 6 }}
+                      initial={{ opacity: 0, y: 8 }}
                       animate={{ opacity: 1, y: 0 }}
-                      className="space-y-4 pt-4 border-t border-neutral-100"
+                      className="space-y-4 pt-5 border-t border-neutral-200/60"
                     >
                       <div
-                        className={`rounded-xl p-4 flex items-center justify-between ${
+                        className={`rounded-2xl p-4 flex items-center justify-between ${
                           clozeResult.isCorrect
-                            ? 'bg-emerald-50/80 border border-emerald-200 text-emerald-900'
-                            : 'bg-rose-50/80 border border-rose-200 text-rose-900'
+                            ? 'bg-emerald-50/85 border border-emerald-200 text-emerald-900'
+                            : 'bg-rose-50/85 border border-rose-200 text-rose-900'
                         }`}
                       >
                         <div className="flex items-center gap-2.5 text-sm font-semibold">
@@ -804,11 +822,11 @@ export const PracticeView: React.FC<Props> = ({
                         <span className="text-xs font-mono tabular-nums opacity-80">{clozeResult.score}/100</span>
                       </div>
 
-                      <div className="rounded-xl bg-neutral-50/90 border border-neutral-200/80 p-4 space-y-2 text-sm">
+                      <div className="rounded-2xl bg-white/80 border border-neutral-200/70 p-5 space-y-2.5 text-sm">
                         <div className="font-semibold text-neutral-900 text-xs uppercase tracking-wider">完整标准表述</div>
                         <p className="text-neutral-800 leading-relaxed">{question.full_answer}</p>
                         {question.hint && (
-                          <p className="text-amber-900 bg-amber-50/80 border border-amber-200/70 rounded-lg px-3 py-1.5 text-xs">
+                          <p className="text-amber-900 bg-amber-50/80 border border-amber-200/60 rounded-xl px-3.5 py-2 text-xs">
                             巧记提示：{question.hint}
                           </p>
                         )}
@@ -824,7 +842,7 @@ export const PracticeView: React.FC<Props> = ({
                           <RotateCcw className="w-3.5 h-3.5" />
                           再默一遍
                         </ShinyButton>
-                        <ShimmerButton onClick={handleNext} className="px-5">
+                        <ShimmerButton onClick={handleNext} className="px-6">
                           下一题
                           <ArrowRight className="w-4 h-4" />
                         </ShimmerButton>
@@ -835,8 +853,8 @@ export const PracticeView: React.FC<Props> = ({
               ) : (
                 /* RECITATION QUESTION */
                 <div className="space-y-5">
-                  <BlurFade>
-                    <h2 className="text-xl sm:text-2xl font-semibold text-neutral-950 tracking-tight leading-snug">
+                  <BlurFade yOffset={8} blur="6px">
+                    <h2 className="text-2xl sm:text-[26px] font-semibold text-neutral-950 tracking-tight leading-snug">
                       {question.prompt}
                     </h2>
                   </BlurFade>
@@ -852,7 +870,7 @@ export const PracticeView: React.FC<Props> = ({
                         {showHint ? '收起巧记提示' : '偷看巧记口诀 / 关键词提示'}
                       </button>
                       <MagicDisclosure open={showHint}>
-                        <div className="mt-2 rounded-xl bg-amber-50/70 border border-amber-200/80 px-3.5 py-2.5 text-xs sm:text-sm text-amber-950">
+                        <div className="mt-2.5 rounded-2xl bg-amber-50/75 border border-amber-200/70 px-4 py-3 text-xs sm:text-sm text-amber-950">
                           {question.hint}
                         </div>
                       </MagicDisclosure>
@@ -861,26 +879,25 @@ export const PracticeView: React.FC<Props> = ({
 
                   <div>
                     <label className="block text-[11px] font-medium text-neutral-500 mb-1.5">
-                      默写区（支持直接默写后点「AI 逐点批改」，或在脑中背诵后直接展开标准采分点自评）
+                      默写区（支持默写后「AI 逐点批改」，或脑中背诵后直接展开采分点自评）
                     </label>
                     <textarea
                       rows={5}
                       value={recitationText}
                       onChange={(e) => setRecitationText(e.target.value)}
-                      placeholder="请在此默写要点（建议分点作答，例如 1. ... 2. ...）"
-                      className="w-full rounded-xl magic-input p-3.5 text-sm leading-relaxed"
+                      placeholder="请在此分点默写核心要点，例如 1. ... 2. ..."
+                      className="w-full rounded-2xl magic-input p-4 text-sm leading-relaxed"
                     />
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-2.5">
-                    <ShimmerButton onClick={() => setRevealed(true)} className="px-5 py-2.5">
+                  <div className="flex flex-wrap items-center gap-3">
+                    <ShimmerButton onClick={() => setRevealed(true)} className="px-6 py-2.5">
                       <Eye className="w-4 h-4" />
                       核对标准采分点
                     </ShimmerButton>
                     <ShinyButton
                       disabled={aiGrading || !recitationText.trim()}
                       onClick={runAiGrade}
-                      className="px-4 py-2.5"
                     >
                       {aiGrading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4 text-amber-500" />}
                       AI 逐点语义批改
@@ -888,17 +905,16 @@ export const PracticeView: React.FC<Props> = ({
                   </div>
 
                   {aiGradeError && (
-                    <div className="rounded-xl bg-amber-50 border border-amber-200 px-3.5 py-2.5 text-xs text-amber-900">
+                    <div className="rounded-2xl bg-amber-50 border border-amber-200 px-4 py-2.5 text-xs text-amber-900">
                       {aiGradeError}
                     </div>
                   )}
 
-                  {/* AI Grade Result */}
                   {aiGrade && (
                     <motion.div
-                      initial={{ opacity: 0, y: 6 }}
+                      initial={{ opacity: 0, y: 8 }}
                       animate={{ opacity: 1, y: 0 }}
-                      className="rounded-xl border border-neutral-200 bg-neutral-50 p-4 space-y-2.5 text-sm"
+                      className="rounded-2xl border border-neutral-200/80 bg-white/85 p-4.5 space-y-2.5 text-sm"
                     >
                       <div className="flex items-center justify-between">
                         <span className="font-semibold text-neutral-950 flex items-center gap-1.5 text-xs">
@@ -933,20 +949,22 @@ export const PracticeView: React.FC<Props> = ({
                     </motion.div>
                   )}
 
-                  {/* Standard Answer Points */}
+                  {/* Staggered Standard Answer Points */}
                   <MagicDisclosure open={revealed}>
-                    <div className="space-y-4 pt-4 border-t border-neutral-100">
-                      <div className="rounded-xl bg-neutral-50/90 border border-neutral-200/80 p-4 sm:p-5 space-y-3">
+                    <div className="space-y-4 pt-5 border-t border-neutral-200/60">
+                      <div className="rounded-2xl bg-white/80 border border-neutral-200/75 p-5 space-y-3.5">
                         <div className="font-semibold text-neutral-900 text-xs uppercase tracking-wider">标准采分点清单</div>
                         {question.answer_points.length > 0 ? (
                           <ul className="space-y-2.5">
                             {question.answer_points.map((pt, idx) => (
-                              <li key={idx} className="flex items-start gap-2.5 text-sm text-neutral-800 leading-relaxed">
-                                <span className="shrink-0 w-5 h-5 rounded-full bg-neutral-900 text-white font-mono text-[11px] font-medium flex items-center justify-center mt-0.5">
-                                  {idx + 1}
-                                </span>
-                                <span>{pt}</span>
-                              </li>
+                              <BlurFade key={idx} delay={idx * 0.045} yOffset={6} blur="4px">
+                                <li className="flex items-start gap-3 text-sm text-neutral-800 leading-relaxed">
+                                  <span className="shrink-0 w-5 h-5 rounded-full bg-gradient-to-br from-neutral-900 to-rose-800 text-white font-mono text-[11px] font-medium flex items-center justify-center mt-0.5">
+                                    {idx + 1}
+                                  </span>
+                                  <span>{pt}</span>
+                                </li>
+                              </BlurFade>
                             ))}
                           </ul>
                         ) : (
@@ -956,7 +974,7 @@ export const PracticeView: React.FC<Props> = ({
                         )}
 
                         {question.explanation && (
-                          <div className="pt-2.5 border-t border-neutral-200/70 text-xs text-neutral-500 leading-relaxed">
+                          <div className="pt-3 border-t border-neutral-200/60 text-xs text-neutral-500 leading-relaxed">
                             <strong className="text-neutral-700">考情与易错提示：</strong>
                             {question.explanation}
                           </div>
@@ -966,25 +984,25 @@ export const PracticeView: React.FC<Props> = ({
                       <div className="flex flex-wrap items-center justify-between gap-3">
                         {!recitationSubmitted ? (
                           <div className="flex flex-wrap items-center gap-2">
-                            <span className="text-xs text-neutral-500 mr-1">记录本次背诵掌握度：</span>
+                            <span className="text-xs text-neutral-500 mr-1">记录掌握度：</span>
                             <button
                               type="button"
                               onClick={() => void recordRecitation('mastered')}
-                              className="px-3.5 py-1.5 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-medium transition cursor-pointer"
+                              className="px-4 py-1.5 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-medium shadow-xs transition cursor-pointer"
                             >
                               完全掌握
                             </button>
                             <button
                               type="button"
                               onClick={() => void recordRecitation('fuzzy')}
-                              className="px-3.5 py-1.5 rounded-full bg-amber-500 hover:bg-amber-600 text-white text-xs font-medium transition cursor-pointer"
+                              className="px-4 py-1.5 rounded-full bg-amber-500 hover:bg-amber-600 text-white text-xs font-medium shadow-xs transition cursor-pointer"
                             >
                               有点模糊
                             </button>
                             <button
                               type="button"
                               onClick={() => void recordRecitation('forgot')}
-                              className="px-3.5 py-1.5 rounded-full bg-rose-600 hover:bg-rose-700 text-white text-xs font-medium transition cursor-pointer"
+                              className="px-4 py-1.5 rounded-full bg-rose-600 hover:bg-rose-700 text-white text-xs font-medium shadow-xs transition cursor-pointer"
                             >
                               没记住（入错题本）
                             </button>
@@ -996,7 +1014,7 @@ export const PracticeView: React.FC<Props> = ({
                           </span>
                         )}
 
-                        <ShimmerButton onClick={handleNext} className="px-5">
+                        <ShimmerButton onClick={handleNext} className="px-6">
                           下一题
                           <ArrowRight className="w-4 h-4" />
                         </ShimmerButton>
@@ -1008,23 +1026,23 @@ export const PracticeView: React.FC<Props> = ({
             </div>
 
             {wrongRemovedNotice && (
-              <div className="relative z-10 mx-5 sm:mx-7 mb-4 rounded-xl bg-emerald-50 border border-emerald-200 px-4 py-2.5 text-xs font-medium text-emerald-800 flex items-center gap-2">
+              <div className="relative z-10 mx-6 sm:mx-9 mb-5 rounded-2xl bg-emerald-50/90 border border-emerald-200 px-4 py-2.5 text-xs font-medium text-emerald-800 flex items-center gap-2">
                 <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
                 {wrongRemovedNotice}
               </div>
             )}
 
-            {/* Per-Question Personal & Global Stats Footer */}
+            {/* Integrated Frosted Telemetry Strip */}
             {question.id && (
-              <div className="relative z-10 px-5 sm:px-7 py-3 bg-zinc-50/80 border-t border-zinc-200/70 flex flex-wrap items-center justify-between gap-2 text-[11px] text-zinc-500">
+              <div className="relative z-10 px-6 sm:px-8 py-3.5 bg-neutral-900/[0.02] border-t border-neutral-200/60 rounded-b-3xl flex flex-wrap items-center justify-between gap-2 text-[11px] text-neutral-500">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="inline-flex items-center gap-1 font-medium text-zinc-700">
-                    <UserIcon className="w-3.5 h-3.5 text-zinc-500" />
+                  <span className="inline-flex items-center gap-1 font-medium text-neutral-700">
+                    <UserIcon className="w-3.5 h-3.5 text-rose-500" />
                     我的：
                   </span>
                   <span className="tabular-nums">
-                    刷了 <strong className="text-zinc-900">{question.userStats?.attempts ?? 0}</strong> 次 · 错了{' '}
-                    <strong className="text-rose-700">{question.userStats?.wrong ?? 0}</strong> 次 · 正确率{' '}
+                    刷了 <strong className="text-neutral-900">{question.userStats?.attempts ?? 0}</strong> 次 · 错了{' '}
+                    <strong className="text-rose-600">{question.userStats?.wrong ?? 0}</strong> 次 · 正确率{' '}
                     <strong className="text-emerald-700">
                       {question.userStats && question.userStats.attempts > 0
                         ? `${question.userStats.accuracy ?? Math.round((question.userStats.correct / question.userStats.attempts) * 100)}%`
@@ -1038,12 +1056,12 @@ export const PracticeView: React.FC<Props> = ({
                   )}
                 </div>
 
-                <div className="flex items-center gap-1.5 text-zinc-400 tabular-nums">
-                  <Users className="w-3.5 h-3.5 text-zinc-400" />
+                <div className="flex items-center gap-1.5 text-neutral-400 tabular-nums">
+                  <Users className="w-3.5 h-3.5 text-neutral-400" />
                   <span>
-                    全站：刷了 <strong className="text-zinc-700">{question.globalStats?.attempts ?? 0}</strong> 次 · 错了{' '}
-                    <strong className="text-zinc-700">{question.globalStats?.wrong ?? 0}</strong> 次 · 正确率{' '}
-                    <strong className="text-zinc-700">
+                    全站：刷了 <strong className="text-neutral-700">{question.globalStats?.attempts ?? 0}</strong> 次 · 错了{' '}
+                    <strong className="text-neutral-700">{question.globalStats?.wrong ?? 0}</strong> 次 · 正确率{' '}
+                    <strong className="text-neutral-700">
                       {question.globalStats && question.globalStats.attempts > 0 && question.globalStats.accuracy !== null
                         ? `${question.globalStats.accuracy}%`
                         : '暂无'}
@@ -1055,9 +1073,9 @@ export const PracticeView: React.FC<Props> = ({
           </motion.div>
         </AnimatePresence>
       ) : (
-        <div className="mp-surface rounded-2xl p-12 text-center text-zinc-500 text-sm">
+        <div className="glass-panel rounded-3xl p-14 text-center text-neutral-500 text-sm">
           {sourceMode === 'ai'
-            ? '点击上方「让 AI 现场出题」按钮，AI 将直接基于持久化的双教材知识库为您生成新鲜填空/默写题。'
+            ? '点击上方「让 AI 现场出题」，AI 将基于持久化双教材知识库为您生成新鲜填空/默写题。'
             : '暂无匹配题目，请调整上方筛选条件。'}
         </div>
       )}

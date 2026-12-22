@@ -3,7 +3,7 @@ import { Award, Bookmark, CheckCircle2, Flame, Pencil, Play, Plus, Search, Setti
 import { api, ApiError } from '../api';
 import type { ChapterMeta, QuestionItem, StatsResponse, User } from '../types';
 import { QuestionEditorModal } from './QuestionEditorModal';
-import { MagicCard, NumberTicker } from './magicui';
+import { AnimatedProgressBar, MagicCard, NumberTicker } from './magicui';
 
 interface Props {
   user: User;
@@ -175,35 +175,30 @@ export const StatsView: React.FC<Props> = ({
 
       {/* Chapter Progress */}
       {stats && stats.chapterProgress.length > 0 && (
-        <div className="bg-white rounded-2xl border border-zinc-200/80 p-5 shadow-xs space-y-3.5">
-          <h3 className="font-bold text-zinc-900 text-base">各章节掌握进度</h3>
-          <div className="space-y-3">
+        <div className="glass-panel rounded-3xl p-6 space-y-4">
+          <h3 className="font-semibold text-neutral-950 text-base tracking-tight">各章节掌握进度</h3>
+          <div className="space-y-3.5">
             {stats.chapterProgress.map((cp) => {
               const pct = cp.total > 0 ? Math.round((cp.mastered / cp.total) * 100) : 0;
               return (
-                <div key={cp.chapter} className="space-y-1">
+                <div key={cp.chapter} className="space-y-1.5">
                   <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                    <span className="font-medium text-zinc-800">{cp.chapter}</span>
-                    <div className="flex items-center gap-3 text-zinc-500">
+                    <span className="font-medium text-neutral-800">{cp.chapter}</span>
+                    <div className="flex items-center gap-3 text-neutral-500 tabular-nums">
                       <span>
                         已掌握 <strong className="text-emerald-700">{cp.mastered}</strong> / {cp.total} 题（{pct}%）
                       </span>
-                      {cp.wrong > 0 && <span className="text-rose-700">错题 {cp.wrong}</span>}
+                      {cp.wrong > 0 && <span className="text-rose-600 font-medium">错题 {cp.wrong}</span>}
                       <button
                         type="button"
                         onClick={() => onStartFilteredPractice({ chapter: cp.chapter, priority: 'smart' })}
-                        className="inline-flex items-center gap-0.5 text-rose-700 hover:underline font-medium cursor-pointer"
+                        className="inline-flex items-center gap-0.5 text-rose-600 hover:text-rose-800 font-medium cursor-pointer"
                       >
                         <Play className="w-3 h-3" /> 专练本章
                       </button>
                     </div>
                   </div>
-                  <div className="h-2 rounded-full bg-zinc-100 overflow-hidden">
-                    <div
-                      className="h-full bg-gradient-to-r from-red-700 to-amber-500 rounded-full transition-all"
-                      style={{ width: `${pct}%` }}
-                    />
-                  </div>
+                  <AnimatedProgressBar percent={pct} />
                 </div>
               );
             })}
@@ -212,12 +207,12 @@ export const StatsView: React.FC<Props> = ({
       )}
 
       {/* Wrong Book Auto-Clear Setting */}
-      <div className="bg-white rounded-2xl border border-zinc-200/80 p-4 sm:p-5 shadow-xs flex flex-wrap items-center justify-between gap-3">
+      <div className="glass-panel rounded-3xl p-5 sm:p-6 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-start gap-2.5">
-          <Settings2 className="w-5 h-5 text-rose-700 shrink-0 mt-0.5" />
+          <Settings2 className="w-5 h-5 text-rose-600 shrink-0 mt-0.5" />
           <div>
-            <div className="text-sm font-bold text-zinc-900">错题本自动移出规则</div>
-            <p className="text-xs text-zinc-500 mt-0.5">
+            <div className="text-sm font-semibold text-neutral-950">错题本自动移出规则</div>
+            <p className="text-xs text-neutral-500 mt-0.5">
               错题经过连续重刷答对指定次数后自动移出错题本（设为 0 表示永不自动移出）。
             </p>
             {prefMsg && <p className="text-xs text-emerald-700 font-medium mt-1">{prefMsg}</p>}
@@ -246,7 +241,7 @@ export const StatsView: React.FC<Props> = ({
       </div>
 
       {/* Question Bank Browser (Wrong / Bookmarked / All / AI) */}
-      <div className="bg-white rounded-2xl border border-zinc-200/80 p-5 shadow-xs space-y-4">
+      <div className="glass-panel rounded-3xl p-5 shadow-xs space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="inline-flex rounded-xl bg-zinc-100 p-1">
             {(
