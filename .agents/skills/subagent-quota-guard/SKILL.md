@@ -4,8 +4,9 @@ description: >-
   Enforces strict subagent quota, model tier, concurrency, lifecycle cleanup, and
   shared-spec rules. MUST be activated BEFORE invoking any subagent (`invoke_subagent`)
   or multi-agent workflow (`run_workflow`). Limits concurrent subagents to at most 4,
-  restricts models to Gemini Helium or flash_lite, kills finished subagents immediately,
-  and shares one requirements document across subagents to avoid repeating prompt context.
+  defaults to flash_lite or Gemini Helium (allowing stronger models like Neon only for
+  genuinely very complex tasks), kills finished subagents immediately, and shares one
+  requirements document across subagents to avoid repeating prompt context.
 ---
 
 # Subagent Quota & Concurrency Guard
@@ -17,10 +18,10 @@ Follow these four mandatory rules whenever delegating work to subagents (`invoke
 - In `invoke_subagent` calls: launch at most **4** subagents per wave; wait for a wave to complete and clean it up before launching the next wave.
 - In `run_workflow` scripts: set `wave_size <= 4` (never fan out more than 4 concurrent `agent()` calls inside `parallel()`).
 
-## 2. Allowed Subagent Models Only (`Helium` or `flash_lite`)
+## 2. Tiered Subagent Model Selection (Default `flash_lite` / `Helium`)
 - **Simple / repetitive / mechanical tasks** (OCR extraction, batch formatting, boilerplate edits, log scanning): ALWAYS pass `Model: "flash_lite"` (or `model="flash_lite"` in `run_workflow`).
-- **Tasks requiring stronger reasoning** (code review, complex refactoring, architecture research): pass a **Gemini Helium** tier such as `Model: "Gemini Helium (Medium)"` or `Model: "Gemini Helium (Low)"` (or `"Gemini Helium (High)"` only when strictly necessary).
-- **Forbidden**: Do NOT spawn subagents with `inherit` (if parent is Neon/Pro), `pro`, or `Gemini Neon (...)` models unless the user explicitly overrides this rule in the current turn.
+- **Standard reasoning tasks** (code review, normal refactoring, architecture research): default to **Gemini Helium** tiers such as `Model: "Gemini Helium (Medium)"` or `Model: "Gemini Helium (Low)"` (or `"Gemini Helium (High)"`).
+- **Genuinely very complex tasks** (deep algorithmic/security analysis, hard cross-module debugging, high-stakes architecture design where Helium is insufficient): stronger models such as **Gemini Neon** (or `pro`) ARE permitted, but use them sparingly and only for the specific complex subtask—never for routine fan-out batches.
 
 ## 3. Shared Requirements Document (Zero Repeated Context)
 - Whenever launching **2 or more** subagents (or a workflow with multiple batches) that share background rules, schemas, conventions, or requirements:
@@ -37,5 +38,5 @@ Follow these four mandatory rules whenever delegating work to subagents (`invoke
 ## Quick Pre-Flight Checklist
 - [ ] Shared spec file written to scratch (if >= 2 subagents)?
 - [ ] Active subagent count + new launches <= 4?
-- [ ] Every subagent `Model` is `flash_lite` or `Gemini Helium (...)`?
+- [ ] Every subagent `Model` uses `flash_lite` or `Gemini Helium (...)` (or stronger model like Neon only if genuinely very complex)?
 - [ ] Previous finished subagents already killed via `manage_subagents`?
