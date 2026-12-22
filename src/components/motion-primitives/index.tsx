@@ -297,63 +297,72 @@ export function MotionModalBackdrop({
 }
 
 /* -------------------------------------------------------------------------- */
-/* ExamRefsBadge: Compact small-text exam question source disclosure          */
+/* ExamRefsPopover: Compact hover popover next to page_ref                    */
 /* -------------------------------------------------------------------------- */
-export function ExamRefsBadge({
-  refs,
-  compact = false,
-}: {
-  refs?: string[];
-  compact?: boolean;
-}) {
-  const [expanded, setExpanded] = useState(false);
+function parseShortRef(raw: string): { isZhenti: boolean; label: string } {
+  const m = raw.match(/^\[([^\]]+)\]/);
+  const inside = m ? m[1] : raw;
+  const cleaned = inside.replace(/\s*\+[0-9.]+\s*$/, '').trim();
+  return {
+    isZhenti: cleaned.startsWith('真题'),
+    label: cleaned,
+  };
+}
+
+export function ExamRefsPopover({ refs }: { refs?: string[] }) {
+  const [open, setOpen] = useState(false);
   if (!refs || refs.length === 0) return null;
 
-  const previewCount = compact ? 1 : 2;
-  const visible = expanded ? refs : refs.slice(0, previewCount);
-  const hiddenCount = refs.length - previewCount;
+  const items = refs.map(parseShortRef);
 
   return (
-    <div className="rounded-xl border border-zinc-200/75 bg-zinc-50/80 px-3 py-2 text-[11px] leading-relaxed text-zinc-500">
-      <div className="flex items-center justify-between gap-2 mb-1">
-        <span className="font-medium text-zinc-600 tracking-tight">
-          关联考题出处（共 {refs.length} 题）
-        </span>
-        {hiddenCount > 0 && (
-          <button
-            type="button"
-            onClick={() => setExpanded((v) => !v)}
-            className="text-[11px] font-medium text-zinc-600 hover:text-zinc-950 underline underline-offset-2 cursor-pointer"
+    <span
+      className="relative inline-flex items-center"
+      onMouseEnter={() => setOpen(true)}
+      onMouseLeave={() => setOpen(false)}
+    >
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        onFocus={() => setOpen(true)}
+        onBlur={() => setOpen(false)}
+        className="text-[11px] text-zinc-400 hover:text-zinc-950 underline decoration-dotted underline-offset-2 transition cursor-pointer"
+      >
+        出处
+      </button>
+
+      <AnimatePresence>
+        {open && (
+          <motion.div
+            initial={{ opacity: 0, y: 4, scale: 0.97 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 3, scale: 0.98 }}
+            transition={{ duration: 0.14, ease: [0.22, 1, 0.36, 1] }}
+            className="absolute left-0 top-full pt-1.5 z-40"
           >
-            {expanded ? '收起' : `展开其余 ${hiddenCount} 题`}
-          </button>
+            <div className="w-max min-w-[168px] max-w-[260px] rounded-xl border border-zinc-200 bg-white p-2.5 shadow-lg">
+              <div className="text-[10px] font-medium text-zinc-400 mb-1.5">
+                原题出处（{items.length}）
+              </div>
+              <ul className="space-y-1 max-h-48 overflow-y-auto">
+                {items.map((item, idx) => (
+                  <li key={idx} className="flex items-center gap-1.5 text-[11px] font-mono leading-snug">
+                    <span
+                      className={`h-1.5 w-1.5 rounded-full shrink-0 ${
+                        item.isZhenti ? 'bg-rose-500' : 'bg-zinc-400'
+                      }`}
+                    />
+                    <span className={item.isZhenti ? 'text-rose-700 font-medium' : 'text-zinc-700'}>
+                      {item.label}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </motion.div>
         )}
-      </div>
-      <ul className="space-y-1">
-        {visible.map((ref, i) => {
-          const match = ref.match(/^(\[[^\]]+\])\s*(.*)$/);
-          const tag = match ? match[1].slice(1, -1) : '';
-          const stem = match ? match[2] : ref;
-          const isZhenti = tag.startsWith('真题');
-          return (
-            <li key={i} className="flex items-baseline gap-1.5">
-              {tag && (
-                <span
-                  className={`shrink-0 rounded px-1.5 py-0.25 font-mono text-[10px] font-medium ${
-                    isZhenti
-                      ? 'bg-rose-50 text-rose-700 ring-1 ring-rose-200/80'
-                      : 'bg-zinc-200/70 text-zinc-700'
-                  }`}
-                >
-                  {tag}
-                </span>
-              )}
-              <span className="text-zinc-500 break-words">{stem}</span>
-            </li>
-          );
-        })}
-      </ul>
-    </div>
+      </AnimatePresence>
+    </span>
   );
 }
 

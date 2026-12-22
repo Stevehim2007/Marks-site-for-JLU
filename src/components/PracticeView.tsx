@@ -26,7 +26,7 @@ import {
   AnimatedTabs,
   BorderTrail,
   Disclosure,
-  ExamRefsBadge,
+  ExamRefsPopover,
   MotionCard,
   Spotlight,
   TextEffect,
@@ -654,19 +654,21 @@ export const PracticeView: React.FC<Props> = ({
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -6 }}
             transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
-            className="relative overflow-hidden rounded-2xl border border-zinc-200/85 bg-white shadow-[0_1px_3px_rgba(0,0,0,0.03)]"
+            className="relative rounded-2xl border border-zinc-200/85 bg-white shadow-[0_1px_3px_rgba(0,0,0,0.03)]"
           >
-            <Spotlight size={260} />
-            {(question.weight ?? 0) >= 3 && (
-              <BorderTrail
-                className="bg-gradient-to-l from-rose-500/60 via-zinc-900/35 to-transparent"
-                size={84}
-                duration={7}
-              />
-            )}
+            <div className="pointer-events-none absolute inset-0 overflow-hidden rounded-[inherit]">
+              <Spotlight size={260} />
+              {(question.weight ?? 0) >= 3 && (
+                <BorderTrail
+                  className="bg-gradient-to-l from-rose-500/60 via-zinc-900/35 to-transparent"
+                  size={84}
+                  duration={7}
+                />
+              )}
+            </div>
 
             {/* Card Header */}
-            <div className="relative z-10 px-5 sm:px-7 py-3.5 bg-zinc-50/70 border-b border-zinc-200/70 flex flex-wrap items-center justify-between gap-2">
+            <div className="relative z-20 px-5 sm:px-7 py-3.5 bg-zinc-50/70 border-b border-zinc-200/70 rounded-t-2xl flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap items-center gap-1.5">
                 <span
                   className={`px-2 py-0.5 rounded-md text-[11px] font-medium ${
@@ -694,6 +696,7 @@ export const PracticeView: React.FC<Props> = ({
                 {question.page_ref && (
                   <span className="text-[11px] font-mono text-zinc-400">{question.page_ref}</span>
                 )}
+                <ExamRefsPopover refs={question.exam_refs} />
               </div>
 
               <div className="flex items-center gap-1.5">
@@ -743,9 +746,6 @@ export const PracticeView: React.FC<Props> = ({
                   考点：{question.section ? `${question.section} · ` : ''}{question.topic}
                 </div>
               )}
-
-              {/* Small-text Exam Question Source References */}
-              <ExamRefsBadge refs={question.exam_refs} />
 
               {/* CLOZE QUESTION */}
               {question.type === 'cloze' ? (
