@@ -21,6 +21,7 @@ import {
 import { api, ApiError } from '../api';
 import type { AiGradeResult, ChapterMeta, QuestionGlobalStats, QuestionItem, QuestionUserStats, User } from '../types';
 import { QuestionEditorModal } from './QuestionEditorModal';
+import { ExamRefsNote } from './ExamRefsNote';
 
 const PREFS_STORAGE_KEY = 'jlu_marx_practice_prefs_v1';
 
@@ -738,6 +739,8 @@ export const PracticeView: React.FC<Props> = ({
                 考点：{question.section ? `${question.section} · ` : ''}{question.topic}
               </div>
             )}
+
+            <ExamRefsNote refs={question.exam_refs} />
 
             {/* CLOZE QUESTION */}
             {question.type === 'cloze' ? (

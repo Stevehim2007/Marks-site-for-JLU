@@ -3,6 +3,7 @@ import { AlertTriangle, BookOpen, Flame, Lightbulb, Pencil, Plus, Search, Sparkl
 import { api } from '../api';
 import type { ChapterMeta, KnowledgeItem, User } from '../types';
 import { KnowledgeEditorModal } from './KnowledgeEditorModal';
+import { ExamRefsNote } from './ExamRefsNote';
 
 interface Props {
   user: User;
@@ -215,6 +216,8 @@ export const KnowledgeView: React.FC<Props> = ({ user, chapters, onPracticeKnowl
                   </div>
                 )}
               </div>
+
+              <ExamRefsNote refs={kp.exam_refs} compact />
 
               {kp.exam_history && (
                 <div className="text-xs text-stone-500 pt-1 border-t border-stone-100">

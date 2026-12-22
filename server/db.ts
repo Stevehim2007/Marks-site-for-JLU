@@ -19,6 +19,7 @@ export interface KnowledgePoint {
   importance: number;
   weight: number;
   exam_hits: number;
+  exam_refs: string[];
   source_book: string;
   page_ref: string;
 }
@@ -39,6 +40,7 @@ export interface Question {
   importance: number;
   weight: number;
   exam_hits: number;
+  exam_refs: string[];
   source: 'bank' | 'ai';
   source_book: string;
   page_ref: string;
@@ -220,10 +222,12 @@ export function initSchema(): void {
   ensureColumn('knowledge_points', 'node_type', "TEXT NOT NULL DEFAULT 'leaf'");
   ensureColumn('knowledge_points', 'weight', 'REAL NOT NULL DEFAULT 0');
   ensureColumn('knowledge_points', 'exam_hits', 'INTEGER NOT NULL DEFAULT 0');
+  ensureColumn('knowledge_points', 'exam_refs_json', "TEXT NOT NULL DEFAULT '[]'");
   ensureColumn('knowledge_points', 'updated_at', "TEXT NOT NULL DEFAULT ''");
   ensureColumn('knowledge_points', 'is_user_edited', 'INTEGER NOT NULL DEFAULT 0');
   ensureColumn('questions', 'weight', 'REAL NOT NULL DEFAULT 0');
   ensureColumn('questions', 'exam_hits', 'INTEGER NOT NULL DEFAULT 0');
+  ensureColumn('questions', 'exam_refs_json', "TEXT NOT NULL DEFAULT '[]'");
   ensureColumn('questions', 'updated_at', "TEXT NOT NULL DEFAULT ''");
   ensureColumn('questions', 'is_user_edited', 'INTEGER NOT NULL DEFAULT 0');
   db.exec(`
@@ -281,8 +285,8 @@ export function seedDataFiles(): { knowledgeCount: number; questionCount: number
     const upsertKp = db.prepare(`
       INSERT INTO knowledge_points (
         seed_key, chapter, section, parent_topic, title, node_type, summary, key_terms_json,
-        mnemonics, pitfalls, exam_history, importance, weight, exam_hits, source_book, page_ref
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        mnemonics, pitfalls, exam_history, importance, weight, exam_hits, exam_refs_json, source_book, page_ref
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       ON CONFLICT(seed_key) DO UPDATE SET
         chapter=CASE WHEN knowledge_points.is_user_edited = 1 THEN knowledge_points.chapter ELSE excluded.chapter END,
         section=CASE WHEN knowledge_points.is_user_edited = 1 THEN knowledge_points.section ELSE excluded.section END,
@@ -297,6 +301,7 @@ export function seedDataFiles(): { knowledgeCount: number; questionCount: number
         importance=CASE WHEN knowledge_points.is_user_edited = 1 THEN knowledge_points.importance ELSE excluded.importance END,
         weight=MAX(knowledge_points.weight, excluded.weight),
         exam_hits=MAX(knowledge_points.exam_hits, excluded.exam_hits),
+        exam_refs_json=CASE WHEN excluded.exam_refs_json != '[]' THEN excluded.exam_refs_json ELSE knowledge_points.exam_refs_json END,
         source_book=CASE WHEN knowledge_points.is_user_edited = 1 THEN knowledge_points.source_book ELSE excluded.source_book END,
         page_ref=CASE WHEN knowledge_points.is_user_edited = 1 THEN knowledge_points.page_ref ELSE excluded.page_ref END
     `);
@@ -323,6 +328,7 @@ export function seedDataFiles(): { knowledgeCount: number; questionCount: number
           Number(item.importance || 2),
           Number(item.weight || 0),
           Number(item.exam_hits || 0),
+          JSON.stringify(Array.isArray(item.exam_refs) ? item.exam_refs : []),
           String(item.source_book || ''),
           String(item.page_ref || ''),
         );
@@ -353,8 +359,8 @@ export function seedDataFiles(): { knowledgeCount: number; questionCount: number
       INSERT INTO questions (
         seed_key, type, chapter, section, topic, prompt, blanks_json,
         answer_points_json, full_answer, hint, explanation, importance,
-        weight, exam_hits, source, source_book, page_ref
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'bank', ?, ?)
+        weight, exam_hits, exam_refs_json, source, source_book, page_ref
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'bank', ?, ?)
       ON CONFLICT(seed_key) DO UPDATE SET
         type=CASE WHEN questions.is_user_edited = 1 THEN questions.type ELSE excluded.type END,
         chapter=CASE WHEN questions.is_user_edited = 1 THEN questions.chapter ELSE excluded.chapter END,
@@ -369,6 +375,7 @@ export function seedDataFiles(): { knowledgeCount: number; questionCount: number
         importance=CASE WHEN questions.is_user_edited = 1 THEN questions.importance ELSE excluded.importance END,
         weight=MAX(questions.weight, excluded.weight),
         exam_hits=MAX(questions.exam_hits, excluded.exam_hits),
+        exam_refs_json=CASE WHEN excluded.exam_refs_json != '[]' THEN excluded.exam_refs_json ELSE questions.exam_refs_json END,
         source_book=CASE WHEN questions.is_user_edited = 1 THEN questions.source_book ELSE excluded.source_book END,
         page_ref=CASE WHEN questions.is_user_edited = 1 THEN questions.page_ref ELSE excluded.page_ref END
     `);
@@ -394,6 +401,7 @@ export function seedDataFiles(): { knowledgeCount: number; questionCount: number
           Number(item.importance || 2),
           Number(item.weight || 0),
           Number(item.exam_hits || 0),
+          JSON.stringify(Array.isArray(item.exam_refs) ? item.exam_refs : []),
           String(item.source_book || ''),
           String(item.page_ref || ''),
         );
@@ -426,6 +434,7 @@ export function mapQuestionRow(row: Record<string, unknown>): Question {
     importance: Number(row.importance || 2),
     weight: Number(row.weight || 0),
     exam_hits: Number(row.exam_hits || 0),
+    exam_refs: safeJsonArray(row.exam_refs_json),
     source: row.source === 'ai' ? 'ai' : 'bank',
     source_book: String(row.source_book || ''),
     page_ref: String(row.page_ref || ''),
@@ -451,6 +460,7 @@ export function mapKnowledgeRow(row: Record<string, unknown>): KnowledgePoint {
     importance: Number(row.importance || 2),
     weight: Number(row.weight || 0),
     exam_hits: Number(row.exam_hits || 0),
+    exam_refs: safeJsonArray(row.exam_refs_json),
     source_book: String(row.source_book || ''),
     page_ref: String(row.page_ref || ''),
   };
