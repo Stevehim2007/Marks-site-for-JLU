@@ -5,6 +5,7 @@ import {
   CheckCircle2,
   Cpu,
   Eye,
+  Flag,
   Flame,
   Lightbulb,
   Loader2,
@@ -84,6 +85,8 @@ export const PracticeView: React.FC<Props> = ({
   const [error, setError] = useState('');
   const [editing, setEditing] = useState(false);
   const [wrongRemovedNotice, setWrongRemovedNotice] = useState('');
+  const [feedbackSubmitting, setFeedbackSubmitting] = useState(false);
+  const [feedbackNotice, setFeedbackNotice] = useState('');
 
   // Cloze state
   const [blankInputs, setBlankInputs] = useState<string[]>([]);
@@ -166,6 +169,7 @@ export const PracticeView: React.FC<Props> = ({
     setAiGradeError('');
     setSavedAiId(null);
     setWrongRemovedNotice('');
+    setFeedbackNotice('');
     if (q?.type === 'cloze') {
       setTimeout(() => blankRefs.current[0]?.focus(), 50);
     }
@@ -397,12 +401,73 @@ export const PracticeView: React.FC<Props> = ({
                 wrong: prev.userStats?.wrong || 0,
                 mastery: prev.userStats?.mastery || 0,
                 bookmarked: res.bookmarked,
+                inWrongBook: prev.userStats?.inWrongBook,
+                consecutiveCorrect: prev.userStats?.consecutiveCorrect,
+                feedbackGiven: prev.userStats?.feedbackGiven,
               },
             }
           : null,
       );
     } catch {
       // ignore
+    }
+  }
+
+  async function submitFeedback() {
+    if (!question?.id || feedbackSubmitting || question.userStats?.feedbackGiven) return;
+    setFeedbackSubmitting(true);
+    setFeedbackNotice('');
+    try {
+      const res = await api<{ ok: boolean; delta: number; weight: number; feedbackGiven: boolean }>(
+        `/api/questions/${question.id}/feedback`,
+        { method: 'POST' },
+      );
+      setQuestion((prev) =>
+        prev
+          ? {
+              ...prev,
+              weight: res.weight,
+              userStats: {
+                attempts: prev.userStats?.attempts || 0,
+                correct: prev.userStats?.correct || 0,
+                wrong: prev.userStats?.wrong || 0,
+                accuracy: prev.userStats?.accuracy,
+                mastery: prev.userStats?.mastery || 0,
+                bookmarked: prev.userStats?.bookmarked || false,
+                inWrongBook: prev.userStats?.inWrongBook,
+                consecutiveCorrect: prev.userStats?.consecutiveCorrect,
+                feedbackGiven: true,
+              },
+            }
+          : null,
+      );
+      setFeedbackNotice(`已反馈：本题权重 -${res.delta}（当前权重 ${res.weight}）`);
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 409) {
+        setQuestion((prev) =>
+          prev
+            ? {
+                ...prev,
+                userStats: {
+                  attempts: prev.userStats?.attempts || 0,
+                  correct: prev.userStats?.correct || 0,
+                  wrong: prev.userStats?.wrong || 0,
+                  accuracy: prev.userStats?.accuracy,
+                  mastery: prev.userStats?.mastery || 0,
+                  bookmarked: prev.userStats?.bookmarked || false,
+                  inWrongBook: prev.userStats?.inWrongBook,
+                  consecutiveCorrect: prev.userStats?.consecutiveCorrect,
+                  feedbackGiven: true,
+                },
+              }
+            : null,
+        );
+        setFeedbackNotice('您已经反馈过这道题了');
+      } else {
+        setFeedbackNotice(err instanceof ApiError ? err.message : '反馈失败，请稍后重试');
+      }
+    } finally {
+      setFeedbackSubmitting(false);
     }
   }
 
@@ -710,6 +775,24 @@ export const PracticeView: React.FC<Props> = ({
               )}
               {question.id && (
                 <>
+                  <button
+                    type="button"
+                    disabled={feedbackSubmitting || Boolean(question.userStats?.feedbackGiven)}
+                    onClick={submitFeedback}
+                    className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border text-xs font-medium transition ${
+                      question.userStats?.feedbackGiven
+                        ? 'border-stone-200 bg-stone-100 text-stone-400 cursor-default'
+                        : 'border-stone-200 hover:border-amber-300 hover:bg-amber-50/70 text-stone-600 hover:text-amber-800 cursor-pointer'
+                    }`}
+                    title={
+                      question.userStats?.feedbackGiven
+                        ? '您已反馈过此题（每题仅限反馈一次）'
+                        : `反馈此题（${user.role === 'admin' ? '管理员权重 -0.5' : '权重 -0.3'}，每题限一次）`
+                    }
+                  >
+                    <Flag className="w-3.5 h-3.5" />
+                    {question.userStats?.feedbackGiven ? '已反馈' : feedbackSubmitting ? '提交中...' : '反馈'}
+                  </button>
                   <button
                     type="button"
                     onClick={() => setEditing(true)}
@@ -1020,6 +1103,13 @@ export const PracticeView: React.FC<Props> = ({
               </div>
             )}
           </div>
+
+          {feedbackNotice && (
+            <div className="mx-5 sm:mx-7 mb-4 rounded-xl bg-amber-50 border border-amber-200 px-4 py-2 text-xs font-medium text-amber-900 flex items-center gap-2 card-enter">
+              <Flag className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+              {feedbackNotice}
+            </div>
+          )}
 
           {wrongRemovedNotice && (
             <div className="mx-5 sm:mx-7 mb-4 rounded-xl bg-emerald-50 border border-emerald-200 px-4 py-2.5 text-xs font-medium text-emerald-800 flex items-center gap-2">

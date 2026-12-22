@@ -280,9 +280,21 @@ function getGlobalStatsMap(questionIds: number[]): Map<number, QuestionStatsSumm
   return map;
 }
 
-function enrichQuestionRows(rows: Record<string, unknown>[]) {
+function getUserFeedbackSet(userId: number | undefined, questionIds: number[]): Set<number> {
+  const set = new Set<number>();
+  if (!userId || questionIds.length === 0) return set;
+  const placeholders = questionIds.map(() => '?').join(',');
+  const rows = db
+    .prepare(`SELECT question_id FROM question_feedback WHERE user_id = ? AND question_id IN (${placeholders})`)
+    .all(userId, ...questionIds) as Array<{ question_id: number }>;
+  for (const r of rows) set.add(Number(r.question_id));
+  return set;
+}
+
+function enrichQuestionRows(rows: Record<string, unknown>[], userId?: number) {
   const ids = rows.map((r) => Number(r.id)).filter((n) => Number.isFinite(n));
   const globalMap = getGlobalStatsMap(ids);
+  const feedbackSet = getUserFeedbackSet(userId, ids);
   return rows.map((row) => {
     const q = mapQuestionRow(row);
     const uAttempts = Number(row.user_attempts || 0);
@@ -300,6 +312,7 @@ function enrichQuestionRows(rows: Record<string, unknown>[]) {
         bookmarked: Number(row.user_bookmarked || 0) === 1,
         inWrongBook: Number(row.user_in_wrong_book || 0) === 1,
         consecutiveCorrect: Number(row.user_consecutive_correct || 0),
+        feedbackGiven: feedbackSet.has(q.id),
       },
       globalStats: g,
     };
@@ -381,7 +394,7 @@ app.get('/api/questions/random', requireAuth, (c) => {
   `;
 
   const rows = db.prepare(sql).all(...params, limit) as Record<string, unknown>[];
-  return c.json({ questions: enrichQuestionRows(rows) });
+  return c.json({ questions: enrichQuestionRows(rows, user.id) });
 });
 
 app.get('/api/questions', requireAuth, (c) => {
@@ -449,7 +462,7 @@ app.get('/api/questions', requireAuth, (c) => {
     total,
     page,
     pageSize,
-    items: enrichQuestionRows(rows),
+    items: enrichQuestionRows(rows, user.id),
   });
 });
 
@@ -595,7 +608,7 @@ app.put('/api/questions/:id', requireAuth, async (c) => {
     `)
     .get(user.id, id) as Record<string, unknown>;
 
-  return c.json({ question: enrichQuestionRows([row])[0] });
+  return c.json({ question: enrichQuestionRows([row], user.id)[0] });
 });
 
 app.delete('/api/questions/:id', requireAuth, (c) => {
@@ -804,6 +817,45 @@ app.post('/api/questions/:id/bookmark', requireAuth, (c) => {
   `).run(user.id, id, nextVal);
 
   return c.json({ bookmarked: nextVal === 1 });
+});
+
+app.post('/api/questions/:id/feedback', requireAuth, (c) => {
+  const user = c.get('user');
+  const id = Number(c.req.param('id'));
+  const existing = db.prepare(`SELECT id, weight FROM questions WHERE id = ?`).get(id) as
+    | { id: number; weight: number }
+    | undefined;
+  if (!existing) return c.json({ error: '题目不存在' }, 404);
+
+  const already = db
+    .prepare(`SELECT 1 FROM question_feedback WHERE user_id = ? AND question_id = ?`)
+    .get(user.id, id);
+  if (already) {
+    return c.json({ error: '您已经反馈过这道题了', alreadyFeedback: true, weight: Number(existing.weight || 0) }, 409);
+  }
+
+  const delta = user.role === 'admin' ? 0.5 : 0.3;
+
+  db.exec('BEGIN');
+  try {
+    db.prepare(`INSERT INTO question_feedback (user_id, question_id, delta) VALUES (?, ?, ?)`).run(user.id, id, delta);
+    db.prepare(`UPDATE questions SET weight = ROUND(weight - ?, 2), updated_at = datetime('now') WHERE id = ?`).run(
+      delta,
+      id,
+    );
+    db.exec('COMMIT');
+  } catch (err) {
+    db.exec('ROLLBACK');
+    throw err;
+  }
+
+  const updated = db.prepare(`SELECT weight FROM questions WHERE id = ?`).get(id) as { weight: number };
+  return c.json({
+    ok: true,
+    delta,
+    weight: Number(updated.weight || 0),
+    feedbackGiven: true,
+  });
 });
 
 app.post('/api/questions/save-ai', requireAuth, async (c) => {

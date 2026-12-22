@@ -235,6 +235,14 @@ export function initSchema(): void {
     CREATE INDEX IF NOT EXISTS idx_q_weight ON questions(weight DESC);
     CREATE INDEX IF NOT EXISTS idx_uqs_question ON user_question_stats(question_id);
     CREATE INDEX IF NOT EXISTS idx_uqs_user_wrongbook ON user_question_stats(user_id, in_wrong_book);
+    CREATE TABLE IF NOT EXISTS question_feedback (
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      question_id INTEGER NOT NULL REFERENCES questions(id) ON DELETE CASCADE,
+      delta REAL NOT NULL,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      PRIMARY KEY (user_id, question_id)
+    );
+    CREATE INDEX IF NOT EXISTS idx_qf_question ON question_feedback(question_id);
   `);
 
   bootstrapAdminAndInvite();
@@ -373,7 +381,7 @@ export function seedDataFiles(): { knowledgeCount: number; questionCount: number
         hint=CASE WHEN questions.is_user_edited = 1 THEN questions.hint ELSE excluded.hint END,
         explanation=CASE WHEN questions.is_user_edited = 1 THEN questions.explanation ELSE excluded.explanation END,
         importance=CASE WHEN questions.is_user_edited = 1 THEN questions.importance ELSE excluded.importance END,
-        weight=MAX(questions.weight, excluded.weight),
+        weight=CASE WHEN questions.is_user_edited = 1 OR EXISTS (SELECT 1 FROM question_feedback f WHERE f.question_id = questions.id) THEN questions.weight ELSE MAX(questions.weight, excluded.weight) END,
         exam_hits=MAX(questions.exam_hits, excluded.exam_hits),
         exam_refs_json=CASE WHEN excluded.exam_refs_json != '[]' THEN excluded.exam_refs_json ELSE questions.exam_refs_json END,
         source_book=CASE WHEN questions.is_user_edited = 1 THEN questions.source_book ELSE excluded.source_book END,

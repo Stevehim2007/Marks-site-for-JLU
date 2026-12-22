@@ -36,6 +36,7 @@ export interface QuestionUserStats {
   bookmarked: boolean;
   inWrongBook?: boolean;
   consecutiveCorrect?: number;
+  feedbackGiven?: boolean;
 }
 
 export interface QuestionGlobalStats {
