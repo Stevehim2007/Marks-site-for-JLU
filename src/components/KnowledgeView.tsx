@@ -3,7 +3,7 @@ import { AlertTriangle, BookOpen, Flame, Lightbulb, Pencil, Plus, Search, Sparkl
 import { api } from '../api';
 import type { ChapterMeta, KnowledgeItem, User } from '../types';
 import { KnowledgeEditorModal } from './KnowledgeEditorModal';
-import { ExamRefsNote } from './ExamRefsNote';
+import { ExamRefsPopover } from './ExamRefsNote';
 
 interface Props {
   user: User;
@@ -160,6 +160,7 @@ export const KnowledgeView: React.FC<Props> = ({ user, chapters, onPracticeKnowl
                         <BookOpen className="w-3 h-3" /> {kp.page_ref}
                       </span>
                     )}
+                    <ExamRefsPopover refs={kp.exam_refs} />
                   </div>
                   <h3 className="text-base font-bold text-stone-900">{kp.title}</h3>
                 </div>
@@ -216,8 +217,6 @@ export const KnowledgeView: React.FC<Props> = ({ user, chapters, onPracticeKnowl
                   </div>
                 )}
               </div>
-
-              <ExamRefsNote refs={kp.exam_refs} compact />
 
               {kp.exam_history && (
                 <div className="text-xs text-stone-500 pt-1 border-t border-stone-100">

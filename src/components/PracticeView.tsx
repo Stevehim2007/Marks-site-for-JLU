@@ -21,7 +21,7 @@ import {
 import { api, ApiError } from '../api';
 import type { AiGradeResult, ChapterMeta, QuestionGlobalStats, QuestionItem, QuestionUserStats, User } from '../types';
 import { QuestionEditorModal } from './QuestionEditorModal';
-import { ExamRefsNote } from './ExamRefsNote';
+import { ExamRefsPopover } from './ExamRefsNote';
 
 const PREFS_STORAGE_KEY = 'jlu_marx_practice_prefs_v1';
 
@@ -660,9 +660,9 @@ export const PracticeView: React.FC<Props> = ({
           <p className="text-sm">{sourceMode === 'ai' ? 'AI 正在结合马原知识库为您命制题目...' : '正在抽取题目...'}</p>
         </div>
       ) : question ? (
-        <div className="bg-white rounded-2xl border border-stone-200/80 shadow-xs overflow-hidden">
+        <div className="bg-white rounded-2xl border border-stone-200/80 shadow-xs">
           {/* Card Header */}
-          <div className="px-5 sm:px-7 py-4 bg-stone-50/80 border-b border-stone-200/70 flex flex-wrap items-center justify-between gap-2">
+          <div className="px-5 sm:px-7 py-4 bg-stone-50/80 border-b border-stone-200/70 rounded-t-2xl flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-2">
               <span
                 className={`px-2.5 py-1 rounded-lg text-xs font-semibold ${
@@ -690,6 +690,7 @@ export const PracticeView: React.FC<Props> = ({
               {question.page_ref && (
                 <span className="text-xs text-stone-400">{question.page_ref}</span>
               )}
+              <ExamRefsPopover refs={question.exam_refs} />
             </div>
 
             <div className="flex items-center gap-2">
@@ -739,8 +740,6 @@ export const PracticeView: React.FC<Props> = ({
                 考点：{question.section ? `${question.section} · ` : ''}{question.topic}
               </div>
             )}
-
-            <ExamRefsNote refs={question.exam_refs} />
 
             {/* CLOZE QUESTION */}
             {question.type === 'cloze' ? (
